@@ -292,15 +292,18 @@ export function ClockNote({ shell, clock, onRecheck }: { shell: Shell; clock: Cl
           : "The e-reader is set to a different time zone"}
       </b>
       It shows {problem.shows}{clock.zone ? ` (${clock.zone.replace(/_/g, " ")} time)` : ""}.
-      {problem.wrongTime && " Secure websites refuse to open while the date is wrong, so browsing, app stores and KOReader's online catalogues fail."}
-      {clock.automatic && problem.wrongTime
-        ? " Connecting it to Wi-Fi usually corrects it, because automatic time is on. Or set it by hand:"
-        : " To fix it:"}
-      <ol class="fixsteps">
-        <li>Open <b>Date &amp; time</b> on the e-reader{clock.automatic ? " and turn off the automatic options" : ""}.</li>
-        {problem.wrongTime && <li>Set the date and time.</li>}
-        {problem.wrongZone && <li>Choose your time zone{zone ? ` (${zone})` : ""}.</li>}
-      </ol>
+      <details class="fixmore">
+        <summary>Why and how to fix it</summary>
+        {problem.wrongTime && "Secure websites refuse to open while the date is wrong, so browsing, app stores and KOReader's online catalogues fail."}
+        {clock.automatic && problem.wrongTime
+          ? " Connecting it to Wi-Fi usually corrects it, because automatic time is on. Or set it by hand:"
+          : " To fix it:"}
+        <ol class="fixsteps">
+          <li>Open <b>Date &amp; time</b> on the e-reader{clock.automatic ? " and turn off the automatic options" : ""}.</li>
+          {problem.wrongTime && <li>Set the date and time.</li>}
+          {problem.wrongZone && <li>Choose your time zone{zone ? ` (${zone})` : ""}.</li>}
+        </ol>
+      </details>
       <div class="actions">
         <button type="button" class="btn small" onClick={async () => { await openDateSettings(shell); setOpened(true); }}>
           {opened ? "Opened on the e-reader" : "Open Date & time on the e-reader"}

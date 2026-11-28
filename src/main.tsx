@@ -2,23 +2,25 @@ import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { classify, packagesFor } from "./core/classify.ts";
 import { applyAll, describeAbi, installApk, readDevice, readMemory } from "./core/engine.ts";
-import { type Clock, type Health, makeSavedList, matchSavedList, parseSavedList, readClock, readHealth } from "./core/extras.ts";
+import { type Clock, formatSize, type Health, makeSavedList, matchSavedList, parseSavedList, readClock, readHealth } from "./core/extras.ts";
 import { fileHint, recommendedFor } from "./core/recommended.ts";
 import type { ActionResult, AppRow, Classified, DeviceSnapshot, Shell } from "./core/types.ts";
-import { BooksTab, CameraIcon, ClockNote, ControlTab, healthLine, ScreenshotDialog, SettingsTab } from "./extras.tsx";
+import { BooksTab, ClockNote, ControlTab, ScreenshotDialog, SettingsTab } from "./extras.tsx";
 import { Confirm } from "./ui.tsx";
-import { Guide, UsbDebuggingSteps } from "./guide.tsx";
+import { Guide } from "./guide.tsx";
+import { Glyph, IconAdd, IconBook, IconCamera, IconPointer, IconSliders, IconSweep, IconUnplug } from "./art.tsx";
+import { Landing } from "./landing.tsx";
 import { demoShell } from "./transport/demo.ts";
 import { ConnectError, connectUsb, usbSupported, type UsbShell } from "./transport/webusb.ts";
 
 type Action = "hide" | "restore";
 type Tab = "clean" | "apps" | "books" | "settings" | "control";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "clean", label: "Clean up" },
-  { id: "apps", label: "Add apps" },
-  { id: "books", label: "Books" },
-  { id: "settings", label: "Settings" },
-  { id: "control", label: "Control" },
+const TABS: { id: Tab; label: string; icon: () => preact.JSX.Element; about: string }[] = [
+  { id: "clean", label: "Clean up", icon: IconSweep, about: "Hide unneeded apps" },
+  { id: "apps", label: "Add apps", icon: IconAdd, about: "Apps that suit e-ink" },
+  { id: "books", label: "Books", icon: IconBook, about: "Send, delete, back up" },
+  { id: "settings", label: "Settings", icon: IconSliders, about: "Refresh, sleep, pictures" },
+  { id: "control", label: "Control", icon: IconPointer, about: "Tap and type remotely" },
 ];
 type Phase =
   | { name: "start" }
@@ -82,6 +84,7 @@ function PickRow({ row, checked, onToggle, showId }: { row: AppRow; checked: boo
     <li>
       <label class="row">
         <input type="checkbox" checked={checked} onChange={onToggle} />
+        <Glyph name={row.name} tone={row.verdict === "remove" ? "accent" : row.verdict === "optional" ? "butter" : "ink"} />
         <span class="name">{row.name}</span>
         <Meta row={row} />
         <span class="about">{row.about}</span>
@@ -415,13 +418,13 @@ function App() {
 
   return (
     <div class="wrap">
-      <header class="top">
+      <header class="island">
         <button type="button" class="brand" onClick={() => window.scrollTo({ top: 0 })} aria-label="Clean Slate">
           <ReaderIcon /> Clean Slate
         </button>
-        {shell && <span class={`chip ${shell.kind === "demo" ? "warn" : "live"}`}>{shell.kind === "demo" ? "Demo e-reader" : "Connected"}</span>}
-        <button type="button" class="btn quiet small" onClick={() => setGuideOpen(true)}>How it works</button>
-        {shell && <button type="button" class="btn quiet small" onClick={() => disconnect()}>Disconnect</button>}
+        {shell && <span class={`chip ${shell.kind === "demo" ? "warn" : "live"}`}>{shell.kind === "demo" ? "Demo" : "Connected"}</span>}
+        <button type="button" class="navlink" onClick={() => setGuideOpen(true)}>How it works</button>
+        {shell && <button type="button" class="navlink" onClick={() => disconnect()}><IconUnplug /><span class="nl-text">Disconnect</span></button>}
       </header>
 
       <main>
@@ -434,38 +437,7 @@ function App() {
         )}
 
         {phase.name === "start" && (
-          <>
-            <section class="hero">
-              <h1>Remove the apps your e‑reader doesn't need.</h1>
-              <p class="lead">
-                Factory tests, school software, phone features with no SIM card. Hide them in a few clicks, straight
-                from this page. Nothing to install, and every app can be brought back.
-              </p>
-              {usbSupported() ? (
-                <div class="actions">
-                  <button type="button" class="btn big" onClick={() => connect("usb")}>Connect e-reader</button>
-                  <button type="button" class="linkbtn" onClick={() => connect("demo")}>Try it with a demo e-reader</button>
-                </div>
-              ) : (
-                <>
-                  <div class="note warn">
-                    <b>This browser can't talk to USB devices</b>
-                    Open this page in Chrome, Edge, Brave or Opera on a computer, a Chromebook or an Android phone.
-                    Firefox and Safari don't support it.
-                  </div>
-                  <div class="actions">
-                    <button type="button" class="btn" onClick={() => connect("demo")}>Try it with a demo e-reader</button>
-                  </div>
-                </>
-              )}
-            </section>
-            <section class="prep">
-              <h2>Before you connect, turn on USB debugging</h2>
-              <p class="hint">Three short parts, done once on the e-reader. Choose your model for the exact steps.</p>
-              <UsbDebuggingSteps />
-              <button type="button" class="linkbtn" onClick={() => setGuideOpen(true)}>Read the full guide, including Windows and Linux set-up</button>
-            </section>
-          </>
+          <Landing usb={usbSupported()} onConnect={(kind) => connect(kind)} onGuide={() => setGuideOpen(true)} />
         )}
 
         {phase.name === "connecting" && (
@@ -495,29 +467,47 @@ function App() {
         )}
 
         {phase.name === "review" && snapshot && lists && (
-          <>
-            <section class="card device">
-              <ReaderIcon />
-              <div>
-                <h2>{deviceName || "Your e-reader"}</h2>
-                <div class="facts">
-                  Android {snapshot.android || "?"}
-                  {snapshot.ramMb ? ` · ${snapshot.ramMb} MB memory` : ""} · {plural(snapshot.packages.length, "app")}
-                  {lists.userApps ? ` · ${plural(lists.userApps, "app")} you installed (not touched)` : ""}
+          <div class="studio">
+            <aside class="rail">
+              <section class="bezel devicecard">
+                <div class="core">
+                  <div class="dc-top">
+                    <span class="mini-reader" aria-hidden="true"><span>{(snapshot.model || "?").slice(0, 3)}</span></span>
+                    <div>
+                      <h2>{deviceName || "Your e-reader"}</h2>
+                      <div class="facts">Android {snapshot.android || "?"}{snapshot.ramMb ? ` · ${snapshot.ramMb} MB` : ""}</div>
+                    </div>
+                  </div>
+                  <div class="meters">
+                    {health?.battery != null && (
+                      <div class="meter-row"><span>Battery{health.charging ? " · charging" : ""}</span><b>{health.battery}%</b>
+                        <span class="meter" style={`--v:${health.battery}%`} /></div>
+                    )}
+                    {health?.freeMb != null && health.totalMb ? (
+                      <div class="meter-row"><span>Storage free</span><b>{formatSize(health.freeMb)}</b>
+                        <span class="meter sage" style={`--v:${Math.round((health.freeMb / health.totalMb) * 100)}%`} /></div>
+                    ) : null}
+                    <div class="meter-row plainfacts"><span>{plural(snapshot.packages.length, "app")}</span><span>{lists.hidden.length} hidden</span></div>
+                  </div>
+                  <button type="button" class="pill ghost small wide" onClick={() => setShotOpen(true)}><IconCamera /> Screenshot</button>
                 </div>
-                {health && healthLine(health) && <div class="facts">{healthLine(health)}</div>}
-              </div>
-              <button type="button" class="btn quiet small" onClick={() => setShotOpen(true)}><CameraIcon /> Screenshot</button>
-            </section>
+              </section>
+              <nav class="railnav" role="tablist" aria-label="Tools">
+                {TABS.map((t) => (
+                  <button type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
+                    <span class="rn-ico"><t.icon /></span>
+                    <span class="rn-text"><b>{t.label}</b><small>{t.about}</small></span>
+                  </button>
+                ))}
+              </nav>
+            </aside>
+            <div class="desk">
             {shell && <ClockNote shell={shell} clock={clock} onRecheck={() => refreshClock(shell)} />}
-            {lists.profile ? (
+            {tab === "clean" && (lists.profile ? (
               <div class="note good"><b>The suggestions below were checked on a real {lists.profile.name}</b>{lists.profile.credit ?? ""}</div>
             ) : (
               <div class="note warn"><b>We don't have a checked list for this model yet</b>Clean Slate is using general rules and being extra careful: your home screen, keyboard and web engine are locked, and anything it doesn't know is left alone.</div>
-            )}
-            <div class="maintabs" role="tablist">
-              {TABS.map((t) => <button type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
-            </div>
+            ))}
 
             {tab === "books" && shell ? (
               <BooksTab shell={shell} health={health} snapshot={snapshot} onSent={() => shell && void refreshHealth(shell)} />
@@ -547,7 +537,7 @@ function App() {
                   }}>{lists.remove.every((r) => selected.has(r.id)) ? "Untick all" : "Tick all"}</button>
                 </div>
                 <p class="hint">Safe to hide on this e-reader. Reading, Wi-Fi and updates keep working.</p>
-                <ul class="rows">{lists.remove.map((row) => <PickRow row={row} checked={selected.has(row.id)} onToggle={() => toggle(row.id)} showId={showIds} />)}</ul>
+                <ul class="rows tiles">{lists.remove.map((row) => <PickRow row={row} checked={selected.has(row.id)} onToggle={() => toggle(row.id)} showId={showIds} />)}</ul>
               </section>
             )}
 
@@ -555,7 +545,7 @@ function App() {
               <section class="group">
                 <div class="group-head"><h2>Your choice</h2><span class="count">{lists.optional.length}</span></div>
                 <p class="hint">The e-reader works without these, but each one takes something away. Tick only what you won't miss.</p>
-                <ul class="rows">{lists.optional.map((row) => <PickRow row={row} checked={selected.has(row.id)} onToggle={() => toggle(row.id)} showId={showIds} />)}</ul>
+                <ul class="rows tiles">{lists.optional.map((row) => <PickRow row={row} checked={selected.has(row.id)} onToggle={() => toggle(row.id)} showId={showIds} />)}</ul>
               </section>
             )}
 
@@ -645,7 +635,8 @@ function App() {
                 if (file) void install(file);
               }}
             />
-          </>
+            </div>
+          </div>
         )}
 
         {phase.name === "working" && (
