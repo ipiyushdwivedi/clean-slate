@@ -127,7 +127,7 @@ export interface RecommendedApp {
   /** Package ids this app is published under; any of them counts as installed. */
   ids: string[];
   why: string;
-  category: "Reading" | "Getting more apps" | "Tools";
+  category: "Reading" | "Games and puzzles" | "Home screen" | "Getting more apps" | "Tools";
   /** Where the download page lives, e.g. "F-Droid" or "GitHub". */
   source: string;
   url: string;

@@ -14,7 +14,7 @@ Clean Slate runs in the browser and talks to the e-reader over the USB cable. It
 
 Once connected, the other tabs help with the rest of setting up an e-reader:
 
-- **Add apps** suggests apps that suit e-ink screens and installs `.apk` files you've downloaded.
+- **Add apps** suggests apps that suit e-ink screens (readers, word games and puzzles, chess, an e-ink home screen, tools) and installs `.apk` files you've downloaded.
 - **Books** copies EPUB, PDF and other book files into the e-reader's `Books` folder. Several at once is fine, and a book already there is never replaced.
 - **Settings** turns off Android's animations, which smear on e-ink, and sets how long the screen stays on. It explains the screen refresh modes (full, partial, Regal, A2) with a simulated page that shows the speed, greys and ghosting of each. On Boyue e-readers it also switches A2, clears ghosting, sets how often Boyue's reader does a full refresh, and sets the sleep, power-off and battery-empty pictures from any picture on the computer.
 - **Control** shows the e-reader's screen on the computer. Click to tap, drag to swipe, and type on the computer's keyboard instead of the e-ink one.

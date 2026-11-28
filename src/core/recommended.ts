@@ -5,13 +5,15 @@ const GITHUB = "GitHub";
 /** One download that runs on every processor. */
 const anyProcessor = (what: string) => ({ "*": what });
 const FDROID_BUTTON = "Download APK, under the newest version. Fits any e-reader.";
+/** For apps F-Droid builds only for ARM processors, which nearly every e-reader has. */
+const FDROID_ARM = { "armeabi-v7a": "Download APK, under the newest version.", "arm64-v8a": "Download APK, under the newest version." };
 
 /**
  * Apps that work well on e-ink screens. All are free and open source.
  * Starting list adapted from RodrickRK/boox-debloat (MIT).
  *
  * `pick` says which file to choose on the linked page. Each entry was checked against the
- * real files on 2026-11-28 with `node scripts/check-downloads.ts`; re-run it when updating.
+ * real files on 2026-11-28 (games and inkOS on 2026-11-29) with `node scripts/check-downloads.ts`; re-run it when updating.
  * Apps whose F-Droid page defaults to a single-processor build link to GitHub instead,
  * where the file names say which processor they are for.
  */
@@ -45,6 +47,42 @@ export const RECOMMENDED: RecommendedApp[] = [
     why: "Flashcards with spaced repetition. Syncs with Anki on a computer.",
     source: GITHUB, url: "https://github.com/ankidroid/Anki-Android/releases/latest",
     pick: { "armeabi-v7a": "variant-abi-AnkiDroid-…-armeabi-v7a.apk", "arm64-v8a": "AnkiDroid-…-arm64-v8a.apk", x86: "variant-abi-AnkiDroid-…-x86.apk", x86_64: "variant-abi-AnkiDroid-…-x86_64.apk" },
+  },
+  {
+    category: "Games and puzzles", name: "Lexica", ids: ["com.serwylo.lexica"],
+    why: "Find as many words as you can in a grid of letters before time runs out. Plain letter tiles, nothing moves.",
+    source: FDROID, url: "https://f-droid.org/packages/com.serwylo.lexica/",
+    pick: anyProcessor(FDROID_BUTTON),
+  },
+  {
+    category: "Games and puzzles", name: "CrossWords", ids: ["org.eehouse.android.xw4"],
+    why: "A Scrabble-like word game against the computer, or with a friend on the same e-reader. No network needed.",
+    source: FDROID, url: "https://f-droid.org/packages/org.eehouse.android.xw4/",
+    pick: FDROID_ARM,
+  },
+  {
+    category: "Games and puzzles", name: "Quiet Grid", ids: ["com.quietgrid.app"],
+    why: "Sudoku, nonograms, Minesweeper, word search and more, fully offline and calm to look at.",
+    source: FDROID, url: "https://f-droid.org/packages/com.quietgrid.app/",
+    pick: anyProcessor(FDROID_BUTTON),
+  },
+  {
+    category: "Games and puzzles", name: "Simon Tatham's Puzzles", ids: ["name.boyle.chris.sgtpuzzles"],
+    why: "About 40 classic logic puzzles drawn in simple lines. Choose a light theme in its settings for e-ink.",
+    source: FDROID, url: "https://f-droid.org/packages/name.boyle.chris.sgtpuzzles/",
+    pick: anyProcessor(FDROID_BUTTON),
+  },
+  {
+    category: "Games and puzzles", name: "Square Chess", ids: ["com.dataespresso.squarechess"],
+    why: "Chess against the computer, with puzzles and a chess clock. Turn on its e-ink mode for a black-and-white board.",
+    source: FDROID, url: "https://f-droid.org/packages/com.dataespresso.squarechess/",
+    pick: FDROID_ARM,
+  },
+  {
+    category: "Home screen", name: "inkOS", ids: ["app.inkos"],
+    why: "A text-based home screen made for e-ink: pages instead of scrolling, no animations, and a refresh after you leave an app. Choose it under Settings, Default apps, Home app.",
+    source: GITHUB, url: "https://github.com/gezimos/inkOS/releases/latest",
+    pick: anyProcessor("app.inkos_v…-Signed.apk. Fits any e-reader."),
   },
   {
     category: "Getting more apps", name: "F-Droid", ids: ["org.fdroid.fdroid"],
