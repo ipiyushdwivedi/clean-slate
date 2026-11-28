@@ -116,7 +116,7 @@ function OsSetup() {
   );
 }
 
-export function Guide({ open, onClose, profileId }: { open: boolean; onClose: () => void; profileId?: string }) {
+export function Guide({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -158,27 +158,24 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
           <h3 id="g-need">What you need</h3>
           <ul>
             <li>Your e-reader, charged above 20%.</li>
-            <li>A USB cable that carries data. Many cables that come with chargers only carry power.</li>
+            <li>A USB cable that carries data.</li>
             <li>A computer or Android phone with a supported browser.</li>
           </ul>
           <OsSetup />
 
           <h3 id="g-debug">Turn on USB debugging and connect</h3>
           <p>
-            USB debugging is the switch that lets another device manage the e-reader's apps. It is off by default, and
-            on most e-readers it sits inside a hidden menu that has to be unlocked first.
+            USB debugging is the switch that lets another device manage the e-reader's apps. It is off by default.
+            The steps for your model are on the start page, under <b>Before you connect, turn on USB debugging</b>.
           </p>
-          <UsbDebuggingSteps profileId={profileId} />
-          <p id="g-connect">The page then reads the list of apps. On older e-readers this takes up to 20 seconds.</p>
+          <p>Once connected, the page reads the list of apps. On older e-readers this takes up to 20 seconds.</p>
 
           <h3 id="g-choose">Choose and remove</h3>
-          <ul>
-            <li><b>Recommended to remove</b> is already ticked. These are safe on any e-reader of this kind.</li>
-            <li><b>Your choice</b> is not ticked. Each one says what you would lose. Tick only what you're sure about.</li>
-            <li><b>Kept for safety</b> can't be ticked. Each one says why it stays.</li>
-            <li><b>Not recognised</b> is left alone unless you turn on the advanced switch.</li>
-          </ul>
-          <p>Press <b>Remove</b>, check the summary, and confirm. Then restart the e-reader so freed memory is released.</p>
+          <p>
+            The apps are sorted into groups, and each group says what it is for. Only <b>Recommended to remove</b> starts
+            ticked. Press <b>Remove</b>, check the summary, and confirm. Then restart the e-reader so freed memory is
+            released.
+          </p>
 
           <h3 id="g-restore">Bring an app back</h3>
           <p>
@@ -189,8 +186,7 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
 
           <h3 id="g-add">Add apps</h3>
           <p>
-            The <b>Add apps</b> tab lists apps that suit e-ink screens and installs app files for you, which helps on
-            e-readers with no app store.
+            The <b>Add apps</b> tab lists apps that suit e-ink screens and installs app files for you.
           </p>
           <ol>
             <li>Press <b>Get it</b> next to an app. Its own download page opens in a new tab.</li>
@@ -204,7 +200,6 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
             Installing <b>F-Droid</b> first is the easy route: it is an app store that runs on the e-reader, so you can
             get the rest from there without a cable.
           </p>
-          <p>Only install files from an app's own page or a store you trust. An app file can do anything an app can.</p>
 
           <h3 id="g-fix">If something goes wrong</h3>
           <dl class="fix">
@@ -216,7 +211,7 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
             </dd>
             <dt>"Another program is already talking to the e-reader"</dt>
             <dd>
-              Close Android Studio, phone-management tools and other tabs with this page open. If you use
+              Close Android Studio, phone-management tools and other tabs with this page open. If you use{" "}
               <code>adb</code>, run <code>adb kill-server</code>. Then press Connect again.
             </dd>
             <dt>The "Allow USB debugging?" prompt never appears</dt>

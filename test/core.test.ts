@@ -284,7 +284,7 @@ describe("which file to pick", () => {
     expect(fileHint(koreader, ["armeabi-v7a", "armeabi"])).toMatch(/android-arm-.*not arm64/);
     expect(fileHint(koreader, ["arm64-v8a", "armeabi-v7a"])).toMatch(/android-arm64-/);
     const einkbro = RECOMMENDED.find((a) => a.name === "EinkBro")!;
-    expect(fileHint(einkbro, ["armeabi-v7a"])).toMatch(/every processor/);
+    expect(fileHint(einkbro, ["armeabi-v7a"])).toMatch(/any e-reader/);
   });
 
   test("a 64-bit e-reader that also runs 32-bit apps gets the 64-bit file, and an unsupported processor is told so", () => {

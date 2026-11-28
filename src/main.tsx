@@ -160,7 +160,6 @@ function AddApps(props: {
           </div>
         )}
         <p class="small" style="margin-top:12px">
-          The file is checked before it is sent, so a download for the wrong processor is caught straight away.
           Only install files from an app's own page or a store you trust.
         </p>
       </section>
@@ -465,7 +464,7 @@ function App() {
               </div>
             </section>
             {lists.profile ? (
-              <div class="note good"><b>We have a checked list for this model</b>The suggestions below were verified on a real {lists.profile.name}.{lists.profile.credit ? ` ${lists.profile.credit}` : ""}</div>
+              <div class="note good"><b>The suggestions below were checked on a real {lists.profile.name}</b>{lists.profile.credit ?? ""}</div>
             ) : (
               <div class="note warn"><b>We don't have a checked list for this model yet</b>Clean Slate is using general rules and being extra careful: your home screen, keyboard and web engine are locked, and anything it doesn't know is left alone.</div>
             )}
@@ -570,7 +569,7 @@ function App() {
               <div class="inner">
                 <div class="summary">
                   <b>{chosenIds.length ? `${plural(chosenIds.length, "app")} selected` : "Nothing selected"}</b>
-                  <span>{chosenIds.length ? (chosenMemory >= 1024 ? `Frees about ${mb(chosenMemory)} MB of memory. ` : "") + "All of it can be restored." : "Tick the apps you want to hide."}</span>
+                  <span>{chosenIds.length ? (chosenMemory >= 1024 ? `Frees about ${mb(chosenMemory)} MB of memory.` : "Ready to hide.") : "Tick the apps you want to hide."}</span>
                 </div>
                 <button type="button" class="btn" disabled={!chosenIds.length} onClick={() => setConfirming("remove")}>Remove {chosenIds.length ? plural(chosenIds.length, "app") : ""}</button>
               </div>
@@ -611,8 +610,8 @@ function App() {
               <h2>{failed.length === 0 ? `${plural(ok.length, "app")} ${verb}` : `${ok.length} ${verb}, ${failed.length} couldn't be`}</h2>
               <p style="color:var(--soft);margin-top:8px">
                 {phase.action === "hide"
-                  ? "Restart the e-reader so the freed memory is released. You can bring any of these back from this page."
-                  : "Restored apps come back as new. Restart the e-reader if one doesn't show up straight away."}
+                  ? "Restart the e-reader so the freed memory is released."
+                  : "Restart the e-reader if one doesn't show up straight away."}
               </p>
               {failed.length > 0 && (
                 <ul class="log">{failed.map((r) => <li class="fail"><span class="mark"><AlertIcon /></span><span>{nameOf(r.id)}<small>{r.detail}</small></span></li>)}</ul>
@@ -632,7 +631,7 @@ function App() {
       </main>
 
       <footer class="foot">
-        Clean Slate runs entirely in your browser. It has no server and sends nothing anywhere. Free and open source (MIT).
+        Clean Slate runs in your browser and sends nothing anywhere. Free and open source (MIT).
         Not affiliated with any e-reader maker.
       </footer>
 
@@ -652,7 +651,7 @@ function App() {
         <p>This brings back all {plural(packagesFor(lists?.hidden ?? [], "restore").length, "hidden app")}, as they were when the e-reader was new.</p>
       </Confirm>
 
-      <Guide open={guideOpen} onClose={() => setGuideOpen(false)} profileId={lists?.profile?.id} />
+      <Guide open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

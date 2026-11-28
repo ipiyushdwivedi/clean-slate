@@ -4,7 +4,7 @@ const FDROID = "F-Droid";
 const GITHUB = "GitHub";
 /** One download that runs on every processor. */
 const anyProcessor = (what: string) => ({ "*": what });
-const FDROID_BUTTON = "Download APK, under the newest version. It fits every processor.";
+const FDROID_BUTTON = "Download APK, under the newest version. Fits any e-reader.";
 
 /**
  * Apps that work well on e-ink screens. All are free and open source.
@@ -50,7 +50,7 @@ export const RECOMMENDED: RecommendedApp[] = [
     category: "Getting more apps", name: "F-Droid", ids: ["org.fdroid.fdroid"],
     why: "A store for free, open-source apps that also keeps them updated. Install this first and you can get most of this list from the e-reader itself, and it picks the right processor for you.",
     source: "f-droid.org", url: "https://f-droid.org/",
-    pick: anyProcessor("the Download F-Droid button. It fits every processor."),
+    pick: anyProcessor("the Download F-Droid button. Fits any e-reader."),
   },
   {
     category: "Getting more apps", name: "Aurora Store", ids: ["com.aurora.store"],
