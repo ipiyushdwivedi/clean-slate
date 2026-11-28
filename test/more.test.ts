@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
 import {
-  clockProblem, deleteBook, describeDrift, listBooks, parseClock, readClock, tap, typeCommands,
+  clockProblem, deleteBook, describeDrift, listBooks, parseClock, pickTypingKeyboard, readClock, tap, typeCommands, typeText,
 } from "../src/core/extras.ts";
 import { belongsInBackup, makeBackup, openBackup, planBackup, readBackupPlan, restoreBackup } from "../src/core/koreader.ts";
 import type { Shell } from "../src/core/types.ts";
@@ -53,7 +53,9 @@ describe("KOReader backup", () => {
     for (const yes of ["koreader/settings.reader.lua", "koreader/history.lua", "koreader/settings/statistics.sqlite3", "koreader/settings/wallabag.lua", "Books/A b.sdr/metadata.epub.lua", "Download/x/Moby.sdr/metadata.pdf.lua"]) {
       expect(belongsInBackup(yes)).toBe(true);
     }
+    // "metadata.pdf.lua.old" beside a book: KOReader's previous copy, found on the Boox C69.
     for (const no of ["koreader/cache/cr3cache.inx", "koreader/ota/x", "koreader/help/q.sdr/metadata.html.lua", "koreader/settings.reader.lua.old",
+      "Download/Practice Lessons (TC).sdr/metadata.pdf.lua.old",
       "Books/book.epub", "../etc/passwd", "/sdcard/koreader/x", "koreader/../../x", "Android/data/a.sdr/b", "koreader//x", "koreader/a\nb"]) {
       expect(belongsInBackup(no)).toBe(false);
     }
@@ -178,13 +180,43 @@ describe("deleting books", () => {
   test("deletes from the demo and refuses anything outside the Books folder", async () => {
     const shell = demoShell(0);
     expect((await deleteBook(shell, "Field notes.pdf")).ok).toBe(true);
-    expect((await listBooks(shell)).map((b) => b.name)).toEqual(["The Odyssey.epub"]);
+    expect((await listBooks(shell)).map((b) => b.name)).toEqual(["The Odyssey.epub", "Comics/The Moon Tide 01.cbz"]);
+    // A book inside a folder can be deleted too; a path that climbs out cannot.
+    expect((await deleteBook(shell, "Comics/The Moon Tide 01.cbz")).ok).toBe(true);
+    expect((await deleteBook(shell, "Comics/../../etc/hosts")).ok).toBe(false);
+    expect((await deleteBook(shell, "AI/x.sdr/metadata.pdf.lua")).ok).toBe(false);
     for (const bad of ["../koreader/history.lua", "..", "", "a/b.epub"]) expect((await deleteBook(shell, bad)).ok).toBe(false);
   });
   test("names with quotes are deleted safely", async () => {
     const sent: string[] = [];
-    const shell = { run: async (c: string) => (sent.push(c), "") } as unknown as Shell;
+    // The e-reader lists the book, so Delete goes ahead.
+    const shell = { run: async (c: string) => (sent.push(c), c.includes("find ") ? "4|/sdcard/Books/It's here.epub" : "") } as unknown as Shell;
     await deleteBook(shell, "It's here.epub");
-    expect(sent[0]).toBe("rm -f '/sdcard/Books/It'\\''s here.epub'");
+    expect(sent.find((c) => c.startsWith("rm "))).toBe("rm -f '/sdcard/Books/It'\\''s here.epub'");
+  });
+});
+
+describe("typing through a word-composing keyboard", () => {
+  // What the Boox C69 answered: Onyx's Kime is in use, and Onyx's Latin keyboard is also enabled.
+  const C69 = "com.onyx.kime/.TrimeImeService\r\n@@\r\ncom.onyx.kime/.TrimeImeService\r\ncom.onyx.latinime/.latin.LatinIME\r\n";
+  test("borrows a plain keyboard only when the current one composes words", () => {
+    expect(pickTypingKeyboard(C69)).toEqual({ current: "com.onyx.kime/.TrimeImeService", borrow: "com.onyx.latinime/.latin.LatinIME" });
+    expect(pickTypingKeyboard("com.android.inputmethod.latin/.LatinIME\n@@\n").borrow).toBeNull();
+    expect(pickTypingKeyboard("com.onyx.kime/.TrimeImeService\n@@\ncom.onyx.kime/.TrimeImeService\n").borrow).toBeNull();
+    expect(pickTypingKeyboard("x; reboot\n@@\ncom.onyx.latinime/.latin.LatinIME").borrow).toBeNull();
+  });
+  test("switches, types, and puts the e-reader's keyboard back", async () => {
+    const sent: string[] = [];
+    const shell: Shell = {
+      kind: "demo",
+      async run(command) { sent.push(command); return command.startsWith("settings get secure default_input_method") ? C69 : ""; },
+      async push() {}, async pull() { return new Uint8Array(); }, async close() {},
+    };
+    await typeText(shell, "a b");
+    expect(sent.slice(1)).toEqual([
+      "ime set com.onyx.latinime/.latin.LatinIME >/dev/null 2>&1",
+      "input text 'a%sb'",
+      "ime set com.onyx.kime/.TrimeImeService >/dev/null 2>&1",
+    ]);
   });
 });

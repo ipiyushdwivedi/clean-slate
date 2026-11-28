@@ -162,8 +162,9 @@ export function BooksTab({ shell, health, snapshot, onSent }: { shell: Shell; he
           <ul class="shelf">
             {books.map((b) => (
               <li>
-                <BookCover name={b.name} />
-                <span class="shelf-name" title={b.name}>{b.name}</span>
+                <BookCover name={b.file} />
+                <span class="shelf-name" title={b.name}>{b.file}</span>
+                {b.folder && <span class="shelf-folder">in {b.folder}</span>}
                 <span class="shelf-foot">
                   <span class="meta">{kb(b.bytes)}</span>
                   <button type="button" class="linkbtn danger-link" onClick={() => setDeleting(b.name)} aria-label={`Delete ${b.name}`}>Delete</button>

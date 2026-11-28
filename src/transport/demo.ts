@@ -75,7 +75,7 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
   let a2Mode = 2;
   // When each sleep-screen file was last written, as Boyue's /data/misc files would show.
   const screenStamps = [0, 0, 0];
-  const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101]]);
+  const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101], ["Comics/The Moon Tide 01.cbz", 18_204_330]]);
   const enc = new TextEncoder();
   // KOReader's own files and one book's highlights, as on a real e-reader.
   const files = new Map<string, Uint8Array>([
@@ -153,7 +153,7 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         }
         return "";
       }
-      if (command.includes("find /sdcard/Books/ -maxdepth 1 -type f")) {
+      if (command.includes("find /sdcard/Books/ -maxdepth 4 -type f")) {
         return [...books].map(([name, bytes]) => `${bytes}|/sdcard/Books/${name}`).join("\n");
       }
       if (command.includes("@@cleanslate:receiver")) {

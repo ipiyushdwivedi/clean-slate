@@ -28,9 +28,11 @@ export function belongsInBackup(path: string): boolean {
   if (!path || path.startsWith("/") || path.split("/").some((p) => p === ".." || p === "." || p === "")) return false;
   if (/[\u0000-\u001f]/.test(path)) return false;
   if (path.startsWith("Android/")) return false;
+  // KOReader keeps the previous copy of a file as "<name>.old"; it rebuilds them, so they're left out everywhere.
+  if (path.endsWith(".old")) return false;
   if (path.startsWith("koreader/")) {
     const inside = path.slice("koreader/".length);
-    return !SKIP.some((s) => inside.startsWith(s)) && !inside.endsWith(".old");
+    return !SKIP.some((s) => inside.startsWith(s));
   }
   // A book's own notes folder, e.g. "Books/Moby Dick.sdr/metadata.epub.lua".
   return path.split("/").slice(0, -1).some((part) => part.endsWith(".sdr"));

@@ -83,7 +83,16 @@ describe("books", () => {
     expect(uniqueName("New.pdf", ["Odyssey.epub"])).toBe("New.pdf");
   });
   test("reads the folder listing, skipping hidden files and junk lines", () => {
-    expect(parseBooks("3|/sdcard/Books/Test book (1).txt\n10|/sdcard/Books/.nomedia\nstat: oops\n")).toEqual([{ name: "Test book (1).txt", bytes: 3 }]);
+    expect(parseBooks("3|/sdcard/Books/Test book (1).txt\n10|/sdcard/Books/.nomedia\nstat: oops\n")).toEqual([{ name: "Test book (1).txt", bytes: 3, file: "Test book (1).txt", folder: "" }]);
+    // The Boox C69 keeps books in folders; KOReader's notes folders and hidden files are not books.
+    const c69 = [
+      "7|/sdcard/Books/AI/The Little Book of Deep Learning.pdf",
+      "3|/sdcard/Books/AI/The Little Book of Deep Learning.sdr/metadata.pdf.lua",
+      "9|/sdcard/Books/Comics/Batman.cbz",
+      "2|/sdcard/Books/Comics/.thumbs/x.jpg",
+      "5|/sdcard/Books/Moby Dick.epub",
+    ].join("\r\n");
+    expect(parseBooks(c69).map((b) => [b.folder, b.file])).toEqual([["", "Moby Dick.epub"], ["AI", "The Little Book of Deep Learning.pdf"], ["Comics", "Batman.cbz"]]);
   });
   test("sending a book copies it, avoids a clash and asks the library to look", async () => {
     const commands: string[] = [];
@@ -112,7 +121,7 @@ describe("books", () => {
   });
   test("the demo e-reader lists books and picks up new ones", async () => {
     const shell = demoShell(0);
-    expect((await listBooks(shell)).map((b) => b.name)).toEqual(["Field notes.pdf", "The Odyssey.epub"]);
+    expect((await listBooks(shell)).map((b) => b.name)).toEqual(["Field notes.pdf", "The Odyssey.epub", "Comics/The Moon Tide 01.cbz"]);
     await sendBook(shell, Object.assign(new Blob(["x"]), { name: "Moby Dick.epub" }), [], 10000);
     expect((await listBooks(shell)).map((b) => b.name)).toContain("Moby Dick.epub");
   });

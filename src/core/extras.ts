@@ -109,8 +109,12 @@ export const BOOKS_FOLDER = "/sdcard/Books";
 export const BOOK_TYPES = ["epub", "pdf", "mobi", "azw", "azw3", "fb2", "djvu", "cbz", "cbr", "txt", "rtf", "doc", "docx", "html", "htm", "chm"];
 
 export interface Book {
+  /** Where it is inside the Books folder, e.g. "Comics/Saga 01.cbz". */
   name: string;
   bytes: number;
+  /** The file's own name, and the folder it's in ("" for the Books folder itself). */
+  file: string;
+  folder: string;
 }
 
 /**
@@ -144,18 +148,27 @@ export function uniqueName(name: string, taken: string[]): string {
 export const isBook = (name: string) => BOOK_TYPES.includes(name.split(".").pop()?.toLowerCase() ?? "");
 
 // Files only: KOReader keeps a "<book>.sdr" folder of notes beside each book.
-export const LIST_BOOKS_COMMAND = `mkdir -p ${BOOKS_FOLDER} 2>/dev/null; find ${BOOKS_FOLDER}/ -maxdepth 1 -type f -exec stat -c '%s|%n' {} + 2>/dev/null; true`;
+/** Books may sit in folders (the Boox C69 keeps them in Books/AI, Books/Comics…), so look three folders deep. */
+export const LIST_BOOKS_COMMAND = `mkdir -p ${BOOKS_FOLDER} 2>/dev/null; find ${BOOKS_FOLDER}/ -maxdepth 4 -type f -exec stat -c '%s|%n' {} + 2>/dev/null; true`;
+
+/** A path inside the Books folder that is safe to act on: no climbing out, no hidden parts, no KOReader notes folders. */
+export function isBookPath(path: string): boolean {
+  const parts = path.split("/");
+  return parts.length <= 4 && parts.every((p) => p && p !== "." && p !== ".." && !p.startsWith(".") && !/[\u0000-\u001f]/.test(p)) &&
+    !parts.slice(0, -1).some((p) => p.endsWith(".sdr"));
+}
 
 export function parseBooks(output: string): Book[] {
-  return output
-    .split("\n")
-    .map((l) => l.replace(/\r$/, ""))
-    .map((l) => l.match(/^(\d+)\|(.+)$/))
-    .filter((m): m is RegExpMatchArray => !!m && m[2].startsWith(BOOKS_FOLDER + "/"))
-    .map((m) => ({ name: m[2].slice(BOOKS_FOLDER.length + 1).replace(/^\/+/, ""), bytes: Number(m[1]) }))
-    .filter((b) => b.name && !b.name.includes("/"))
-    .filter((b) => !b.name.startsWith("."))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const books: Book[] = [];
+  for (const line of output.split("\n")) {
+    const m = line.replace(/\r$/, "").match(/^(\d+)\|(.+)$/);
+    if (!m || !m[2].startsWith(BOOKS_FOLDER + "/")) continue;
+    const name = m[2].slice(BOOKS_FOLDER.length + 1).replace(/^\/+/, "");
+    if (!isBookPath(name)) continue;
+    const parts = name.split("/");
+    books.push({ name, bytes: Number(m[1]), file: parts[parts.length - 1], folder: parts.slice(0, -1).join("/") });
+  }
+  return books.sort((a, b) => a.folder.localeCompare(b.folder) || a.file.localeCompare(b.file));
 }
 
 export async function listBooks(shell: Shell): Promise<Book[]> {
@@ -300,11 +313,12 @@ export const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
 
 /** Deletes one book from the Books folder and tells the library it's gone. */
 export async function deleteBook(shell: Shell, name: string): Promise<SendResult> {
-  if (!name || name.includes("/") || name === "." || name === ".." || /[\u0000-\u001f]/.test(name)) {
-    return { file: name, name, ok: false, detail: "That isn't a book in the Books folder." };
-  }
+  const notHere = { file: name, name, ok: false, detail: "That isn't a book in the Books folder." };
+  if (!name || !isBookPath(name)) return notHere;
   const path = `${BOOKS_FOLDER}/${name}`;
   try {
+    // Only delete something the listing actually shows, so a stale or made-up name never reads as "Deleted".
+    if (!(await listBooks(shell)).some((b) => b.name === name)) return notHere;
     await shell.run(`rm -f ${shellQuote(path)}`);
     await shell.run(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d '${fileUri(path)}' >/dev/null 2>&1`);
     const gone = !(await listBooks(shell)).some((b) => b.name === name);
@@ -418,8 +432,41 @@ export function typeCommands(text: string, pressEnter = false): string[] {
   return commands;
 }
 
+/** Keyboards that take typed letters as they are. Others, such as Onyx's Kime, compose words and reorder spaces. */
+export const isPlainKeyboard = (id: string) => /latin/i.test(id);
+
+/**
+ * Which keyboard to borrow while typing: none if the current one is plain, otherwise the first plain keyboard
+ * the e-reader has enabled. Takes the output of
+ * "settings get secure default_input_method; echo @@; ime list -s".
+ */
+export function pickTypingKeyboard(output: string): { current: string; borrow: string | null } {
+  const [head, list = ""] = output.replace(/\r/g, "").split("@@");
+  const current = head.trim();
+  // Only a well-formed keyboard id is ever put back into a command.
+  if (!/^[\w.]+\/[\w.$]+$/.test(current) || isPlainKeyboard(current)) return { current, borrow: null };
+  const borrow = list.split("\n").map((l) => l.trim()).find((id) => /^[\w.]+\/[\w.$]+$/.test(id) && isPlainKeyboard(id)) ?? null;
+  return { current, borrow };
+}
+
+/**
+ * Types text into whatever box is selected on the e-reader. If its keyboard composes words (and would scramble
+ * the text), a plain keyboard is used just for the typing and the e-reader's own is put back straight after.
+ */
 export async function typeText(shell: Shell, text: string, pressEnter = false): Promise<void> {
-  for (const command of typeCommands(text, pressEnter)) await shell.run(command);
+  const { current, borrow } = pickTypingKeyboard(await shell.run("settings get secure default_input_method; echo @@; ime list -s"));
+  if (borrow) {
+    await shell.run(`ime set ${borrow} >/dev/null 2>&1`);
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  try {
+    for (const command of typeCommands(text, pressEnter)) await shell.run(command);
+  } finally {
+    if (borrow) {
+      await new Promise((r) => setTimeout(r, 500));
+      await shell.run(`ime set ${current} >/dev/null 2>&1`);
+    }
+  }
 }
 
 export const KEYS = { back: 4, home: 3, enter: 66, delete: 67, wake: 224, menu: 82 } as const;

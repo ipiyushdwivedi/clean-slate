@@ -683,13 +683,15 @@ ul.apptiles { list-style: none; margin: 0; padding: 0; display: grid; grid-templ
 
 /* The Books folder as a shelf of covers. */
 ul.shelf { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 22px 18px; }
-.shelf > li { display: grid; gap: 6px; min-width: 0; }
+.shelf > li { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.shelf-foot { margin-top: auto; }
 .cover { position: relative; display: flex; flex-direction: column; aspect-ratio: 2 / 3; padding: 16px 14px 14px 20px; border-radius: 4px 12px 12px 4px; overflow: hidden; box-shadow: inset 6px 0 0 rgb(0 0 0 / 0.14), inset 7px 0 0 rgb(255 255 255 / 0.18), 0 14px 26px -16px rgb(40 25 5 / 0.55); transition: transform 600ms var(--ease); }
 .shelf > li:hover .cover { transform: translateY(-4px) rotate(-1.5deg); }
 .cover-title { font: 600 17px/1.15 var(--display); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .cover-rule { width: 28px; height: 2px; margin: 12px 0 0; background: currentColor; opacity: 0.6; }
 .cover-format { margin-top: auto; align-self: flex-start; padding: 3px 8px; border-radius: 999px; font: 700 10.5px var(--sans); letter-spacing: 0.08em; background: rgb(255 255 255 / 0.28); }
 .cover.t-ink .cover-format { background: rgb(255 255 255 / 0.16); }
+.shelf-folder { margin-top: -4px; font-size: 12.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-name { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shelf-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
 .shelf-foot .meta { color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
