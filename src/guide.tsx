@@ -62,7 +62,7 @@ export function UsbDebuggingSteps({ profileId }: { profileId?: string }) {
         {guide.basis === "general" &&
           "Menu names differ between makers. If you can't find Build number or Developer options, search the web for your model's name plus \"USB debugging\"."}
         {guide.basis === "screens" &&
-          `The menu path was checked on a real ${profile!.name}. The seven-tap unlock is standard Android and wasn't re-run there, because that device was already unlocked.`}
+          `The menus and labels were checked on a real ${profile!.name}. The seven-tap unlock is standard Android and wasn't re-run there, because that device was already unlocked.`}
         {guide.basis === "reported" &&
           `These steps come from other owners' instructions for the ${profile!.name}. We haven't followed them on one ourselves.`}
       </p>
@@ -222,7 +222,7 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
             <dt>The "Allow USB debugging?" prompt never appears</dt>
             <dd>
               Wake the e-reader and unlock it. Unplug the cable and plug it back in. If it still doesn't appear, open
-              Developer options on the e-reader, tap <b>Revoke USB debugging authorisations</b>, and connect again.
+              Developer options on the e-reader, tap <b>Revoke USB debugging authorizations</b>, and connect again.
             </dd>
             <dt>The connection drops halfway</dt>
             <dd>

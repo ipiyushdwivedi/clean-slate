@@ -26,8 +26,8 @@ const boyueX6: DeviceProfile = {
     ],
     enable: [
       "In About device, tap Developer options.",
-      "Check that the switch at the top of the page is on.",
-      "Scroll to the Debugging section and turn on USB debugging. Tap OK if it asks you to confirm.",
+      "Check that the switch at the top of the page, labelled On, is switched on.",
+      "Scroll down a little to the Debugging heading and turn on USB debugging. Its small print reads \"Debug mode when USB is connected\". Tap OK if it asks you to confirm.",
     ],
     basis: "screens",
   },
