@@ -4,50 +4,11 @@
 //   node scripts/live-check.ts --usb    talks over USB directly, exactly as the browser does.
 //                                       adb must not be running: `adb kill-server` first.
 //                                       It signs in with this computer's adb key, so a trusted e-reader shows no prompt.
-import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { classify } from "../src/core/classify.ts";
 import { readDevice } from "../src/core/engine.ts";
-import type { Shell } from "../src/core/types.ts";
+import { pickShell } from "./shells.ts";
 
-async function usbShell(): Promise<Shell & { serial: string }> {
-  // Node has no browser USB events; the USB library only needs the class to exist.
-  (globalThis as any).USBConnectionEvent ??= class extends Event {};
-  const { WebUSB } = await import("usb");
-  const { connectUsb } = await import("../src/transport/webusb.ts");
-  const pem = readFileSync(join(homedir(), ".android", "adbkey"), "utf8");
-  const der = Buffer.from(pem.replace(/-----[^-]+-----/g, "").replace(/\s+/g, ""), "base64");
-  const store = {
-    generateKey() {
-      throw new Error("This check never creates keys.");
-    },
-    *iterateKeys() {
-      yield { buffer: new Uint8Array(der), name: "live-check" };
-    },
-  };
-  return connectUsb(new WebUSB({ allowAllDevices: true }) as unknown as USB, store, () =>
-    console.log("Waiting for approval on the e-reader…"),
-  );
-}
-
-async function adbShell(): Promise<Shell & { serial: string }> {
-  const run = promisify(execFile);
-  const serial = (await run("adb", ["get-serialno"])).stdout.trim();
-  return {
-    kind: "usb",
-    serial,
-    run: async (command) => (await run("adb", ["shell", command], { maxBuffer: 32 * 1024 * 1024 })).stdout,
-    push: async () => {
-      throw new Error("Copying files is only available with --usb.");
-    },
-    close: async () => {},
-  };
-}
-
-const shell = await (process.argv.includes("--usb") ? usbShell() : adbShell());
+const shell = await pickShell();
 const started = Date.now();
 const snapshot = await readDevice(shell);
 const result = classify(snapshot);

@@ -12,7 +12,13 @@ Clean Slate runs in the browser and talks to the e-reader over the USB cable. It
 2. **Plug it in** with a cable that carries data, press **Connect e-reader**, and tap **Allow** on the e-reader.
 3. **Pick what goes.** Safe choices are ticked for you; press **Remove**.
 
-The **Add apps** tab suggests apps that suit e-ink screens and installs `.apk` files you've downloaded, which helps on e-readers with no app store.
+Once connected, the other tabs help with the rest of setting up an e-reader:
+
+- **Add apps** suggests apps that suit e-ink screens and installs `.apk` files you've downloaded.
+- **Books** copies EPUB, PDF and other book files into the e-reader's `Books` folder. Several at once is fine, and a book already there is never replaced.
+- **Settings** turns off Android's animations, which smear on e-ink, and sets how long the screen stays on.
+- **Screenshot**, on the device card, saves a picture of the e-reader's screen.
+- **Save this cleanup as a file** keeps a list of what you hid. Load it after a factory reset or firmware update, or on a second e-reader of the same kind, to tick the same apps again.
 
 To undo, connect again and press **Restore** next to anything under **Hidden now**.
 
@@ -22,6 +28,9 @@ The full guide, with Windows and Linux set-up and troubleshooting, is built into
 
 - **Hides apps for the main user** with `pm uninstall --user 0`. The app's files stay in the system area, which is why restoring works.
 - **Restores** with `cmd package install-existing`. A restored app comes back as new; its old data is not kept.
+- **Sends books** into `/sdcard/Books` and asks the media scanner to index them. Names that are already taken get a number; nothing is overwritten.
+- **Changes two settings** when asked: the three animation speeds (`settings put global …_scale 0`, or `settings delete` to go back to the default) and `screen_off_timeout`.
+- **Takes screenshots** with `screencap` into `/data/local/tmp`, copies the picture back, and deletes it from the e-reader.
 - **Installs app files** by copying them to `/data/local/tmp`, running `pm install -r`, and deleting the copy. It never downloads apps itself; the recommended list only links to each app's own page.
 - **Never roots, unlocks or edits system files.**
 - **Sends nothing anywhere.** There is no server, account or tracking.
@@ -78,19 +87,26 @@ To check the engine against a real e-reader without changing anything on it:
 bun run live-check
 ```
 
+To try the extra features on a real e-reader. It changes two settings and puts them back, sends a test book and deletes it, takes a screenshot, and hides then restores one harmless test app:
+
+```bash
+node scripts/live-features.ts
+```
+
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
 | `src/core/engine.ts` | Reads the device; hides and restores apps |
+| `src/core/extras.ts` | Battery and storage, e-ink settings, books, screenshots, saved lists |
 | `src/core/classify.ts` | Sorts apps into the four groups |
 | `src/core/knowledge.ts`, `src/core/devices.ts` | What each app is, and per-model lists |
 | `src/core/recommended.ts` | The recommended apps list, adapted from boox-debloat (MIT) |
 | `src/transport/webusb.ts` | The USB connection, built on [Tango](https://github.com/yume-chan/ya-webadb) |
 | `src/transport/demo.ts` | A pretend e-reader for the demo and tests |
-| `src/main.tsx`, `src/guide.tsx` | The interface and the built-in guide |
+| `src/main.tsx`, `src/extras.tsx`, `src/guide.tsx` | The interface and the built-in guide |
 
-Adding `?demo` to the address opens the demo e-reader directly, `?demo=apps` opens its Add apps tab, and `?guide` opens the guide.
+Adding `?demo` to the address opens the demo e-reader directly; `?demo=apps`, `?demo=books` and `?demo=settings` open those tabs, and `?guide` opens the guide.
 
 ## Licence
 

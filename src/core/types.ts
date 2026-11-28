@@ -3,6 +3,8 @@ export interface Shell {
   run(command: string): Promise<string>;
   /** Copies a file onto the e-reader. `onProgress` gets a number from 0 to 1. */
   push(remotePath: string, data: Blob, onProgress?: (fraction: number) => void): Promise<void>;
+  /** Copies a file off the e-reader. */
+  pull(remotePath: string): Promise<Uint8Array>;
   /** A short label for where this shell goes, e.g. "USB" or "Demo". */
   readonly kind: "usb" | "demo";
   close(): Promise<void>;

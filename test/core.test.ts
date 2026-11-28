@@ -119,7 +119,7 @@ describe("hiding and restoring", () => {
   test("restore falls back to the older command spelling", async () => {
     const calls: string[] = [];
     const shell: Shell = {
-      kind: "demo", close: async () => {}, push: async () => {},
+      kind: "demo", close: async () => {}, push: async () => {}, pull: async () => new Uint8Array(),
       run: async (cmd) => (calls.push(cmd), cmd.startsWith("pm install-existing") ? "Package com.a.b installed for user: 0" : "Unknown command: install-existing"),
     };
     expect((await restoreApp(shell, "com.a.b")).ok).toBe(true);
@@ -178,7 +178,7 @@ describe("adding apps", () => {
     for (const [output, expected] of cases) {
       const commands: string[] = [];
       const shell: Shell = {
-        kind: "demo", close: async () => {}, push: async () => {},
+        kind: "demo", close: async () => {}, push: async () => {}, pull: async () => new Uint8Array(),
         run: async (c) => (commands.push(c), c.startsWith("pm install") ? output : ""),
       };
       const result = await installApk(shell, apk("x.apk"));
@@ -191,7 +191,7 @@ describe("adding apps", () => {
   test("a failed copy is reported and the leftover is still removed", async () => {
     const commands: string[] = [];
     const shell: Shell = {
-      kind: "demo", close: async () => {}, run: async (c) => (commands.push(c), ""),
+      kind: "demo", close: async () => {}, pull: async () => new Uint8Array(), run: async (c) => (commands.push(c), ""),
       push: async () => { throw new Error("cable pulled"); },
     };
     expect(await installApk(shell, apk("x.apk"))).toMatchObject({ ok: false, detail: "cable pulled" });

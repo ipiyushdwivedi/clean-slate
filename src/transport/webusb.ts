@@ -126,6 +126,30 @@ export async function openDevice(
         throw new ConnectError("lost", `Copying the file to the e-reader failed. ${message(e)}`);
       });
     },
+    pull(remotePath: string) {
+      const work = queue.then(async () => {
+        const sync = await adb.sync();
+        try {
+          const parts: Uint8Array[] = [];
+          const reader = sync.read(remotePath).getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(value);
+          }
+          const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+          let at = 0;
+          for (const p of parts) { out.set(p, at); at += p.length; }
+          return out;
+        } finally {
+          await sync.dispose();
+        }
+      });
+      queue = work.catch(() => undefined);
+      return work.catch((e) => {
+        throw new ConnectError("lost", `Copying the file from the e-reader failed. ${message(e)}`);
+      });
+    },
     async reboot() {
       await adb.power.reboot().catch(() => undefined);
     },

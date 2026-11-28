@@ -55,9 +55,18 @@ const PROPS: Record<string, string> = {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** What the demo shows for "Screenshot": a drawing of a library page. */
+const DEMO_SCREEN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1072 1448" width="1072" height="1448">
+<rect width="1072" height="1448" fill="#f4f4f1"/><rect x="0" y="0" width="1072" height="96" fill="#e4e4df"/>
+<text x="56" y="62" font-family="serif" font-size="40" fill="#222">Library</text>
+${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${56 + (i % 3) * 330}" y="${150 + Math.floor(i / 3) * 520}" width="290" height="420" fill="#d6d6d0" stroke="#999"/><rect x="${56 + (i % 3) * 330}" y="${590 + Math.floor(i / 3) * 520}" width="${180 + (i * 37) % 100}" height="22" fill="#bbb"/>`).join("")}
+<text x="56" y="1400" font-family="sans-serif" font-size="28" fill="#666">Demo e-reader</text></svg>`;
+
 export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
   const APPS = [...BASE_APPS];
   const hidden = new Set<string>();
+  const settings: Record<string, string> = { screen_off_timeout: "1800000" };
+  const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101]]);
   const present = () => APPS.filter((a) => !hidden.has(a.id));
   const list = (apps: DemoApp[], withPath = false) =>
     apps.map((a) => `package:${withPath ? a.path + "=" : ""}${a.id}`).join("\n");
@@ -94,7 +103,27 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         if (!app) APPS.push({ id: "info.plateaukao.einkbro", path: "/data/app/info.plateaukao.einkbro-1/base.apk", icon: true, user: true });
         return "Success";
       }
-      if (command.startsWith("rm -f ")) return "";
+      if (command.startsWith("rm -f ") || command.startsWith("mkdir -p /sdcard/Books;") || command === "mkdir -p /sdcard/Books") return "";
+      if (command.includes("@@cleanslate:battery")) {
+        return "@@cleanslate:battery\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 78\n  scale: 100\n@@cleanslate:storage\n" +
+          "Filesystem     1K-blocks    Used Available Use% Mounted on\n/data/media     11976684 1056956  10919728   9% /storage/emulated";
+      }
+      if (command.startsWith("settings get global window_animation_scale")) {
+        const k = ["window_animation_scale", "transition_animation_scale", "animator_duration_scale", "screen_off_timeout"];
+        return k.map((key) => settings[key] ?? "null").join("\n");
+      }
+      if (/^settings (put|delete) /.test(command)) {
+        for (const part of command.split("; ")) {
+          const m = part.match(/^settings (put|delete) (?:global|system) (\w+)(?: (\S+))?/);
+          if (m) m[1] === "put" ? (settings[m[2]] = m[3]) : delete settings[m[2]];
+        }
+        return "";
+      }
+      if (command.includes("stat -c '%s|%n' /sdcard/Books/*")) {
+        return [...books].map(([name, bytes]) => `${bytes}|/sdcard/Books/${name}`).join("\n");
+      }
+      if (command.startsWith("am broadcast")) return "";
+      if (command.startsWith("screencap -p ")) return command.match(/screencap -p (\S+)/)![1];
       const restore = command.match(/^(?:cmd package|pm) install-existing --user 0 (\S+)/);
       if (restore) {
         if (!APPS.some((a) => a.id === restore[1])) return `Error: package ${restore[1]} doesn't exist`;
@@ -116,11 +145,16 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         })
         .join("\n");
     },
-    async push(_remotePath: string, _data: Blob, onProgress?: (fraction: number) => void) {
+    async push(remotePath: string, data: Blob, onProgress?: (fraction: number) => void) {
       for (const step of [0.25, 0.5, 0.75, 0.999]) {
         await wait(delayMs);
         onProgress?.(step);
       }
+      if (remotePath.startsWith("/sdcard/Books/")) books.set(remotePath.slice("/sdcard/Books/".length), data.size);
+    },
+    async pull() {
+      await wait(delayMs * 2);
+      return new TextEncoder().encode(DEMO_SCREEN);
     },
     async close() {},
   };

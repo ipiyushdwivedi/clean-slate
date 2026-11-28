@@ -3,13 +3,22 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { classify, packagesFor } from "./core/classify.ts";
 import { applyAll, describeAbi, installApk, readDevice, readMemory } from "./core/engine.ts";
+import { type Health, makeSavedList, matchSavedList, parseSavedList, readHealth } from "./core/extras.ts";
 import { fileHint, recommendedFor } from "./core/recommended.ts";
 import type { ActionResult, AppRow, Classified, DeviceSnapshot, Shell } from "./core/types.ts";
+import { BooksTab, CameraIcon, healthLine, ScreenshotDialog, SettingsTab } from "./extras.tsx";
 import { Guide, UsbDebuggingSteps } from "./guide.tsx";
 import { demoShell } from "./transport/demo.ts";
 import { ConnectError, connectUsb, usbSupported, type UsbShell } from "./transport/webusb.ts";
 
 type Action = "hide" | "restore";
+type Tab = "clean" | "apps" | "books" | "settings";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "clean", label: "Clean up" },
+  { id: "apps", label: "Add apps" },
+  { id: "books", label: "Books" },
+  { id: "settings", label: "Settings" },
+];
 type Phase =
   | { name: "start" }
   | { name: "connecting"; waiting: boolean }
@@ -207,16 +216,20 @@ function App() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [confirming, setConfirming] = useState<null | "remove" | "restoreAll">(null);
   const [rebooted, setRebooted] = useState(false);
-  const [tab, setTab] = useState<"clean" | "apps">("clean");
+  const [tab, setTab] = useState<Tab>("clean");
+  const [health, setHealth] = useState<Health | null>(null);
+  const [shotOpen, setShotOpen] = useState(false);
+  const listInput = useRef<HTMLInputElement>(null);
   const [installing, setInstalling] = useState<InstallState>({ status: "idle" });
   const fileInput = useRef<HTMLInputElement>(null);
   const shellRef = useRef<Shell | null>(null);
 
-  // Links can open the demo directly: "?demo" for the list, "?demo=apps" for the Add apps tab, "?guide" for the guide.
+  // Links can open the demo directly: "?demo" for the list, "?demo=apps" (or books, settings) for a tab, "?guide" for the guide.
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     if (query.has("guide")) setGuideOpen(true);
-    if (query.has("demo")) void connect("demo").then(() => query.get("demo") === "apps" && setTab("apps"));
+    const wanted = TABS.find((t) => t.id === query.get("demo"));
+    if (query.has("demo")) void connect("demo").then(() => wanted && setTab(wanted.id));
   }, []);
 
   const lists: Classified | null = useMemo(() => (snapshot ? classify(snapshot) : null), [snapshot]);
@@ -238,6 +251,8 @@ function App() {
     setAdvanced(false);
     setRebooted(false);
     setTab("clean");
+    setHealth(null);
+    setShotOpen(false);
     setInstalling({ status: "idle" });
     setNotice(null);
     setError(message ?? null);
@@ -252,6 +267,7 @@ function App() {
       setSnapshot(snap);
       if (!keepSelection) setSelected(new Set(classify(snap).remove.map((row) => row.id)));
       setPhase({ name: "review" });
+      void refreshHealth(active);
       // Memory figures take a while on slow e-readers, so they arrive after the list is on screen.
       const memoryKb = await readMemory(active, snap);
       if (shellRef.current === active && Object.keys(memoryKb).length) {
@@ -260,6 +276,45 @@ function App() {
     } catch (e) {
       if (shellRef.current === active) await disconnect(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  async function refreshHealth(active: Shell) {
+    const next = await readHealth(active);
+    if (shellRef.current === active) setHealth(next);
+  }
+
+  function saveList() {
+    if (!snapshot || !lists) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(makeSavedList(snapshot, lists), null, 2)], { type: "application/json" }));
+    link.download = `clean-slate-list-${(snapshot.model || "e-reader").replace(/\W+/g, "-")}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  async function loadList(file: File) {
+    if (!lists) return;
+    setError(null);
+    try {
+      const saved = parseSavedList(await file.text());
+      const match = matchSavedList(saved, lists);
+      if (match.needsAdvanced) setAdvanced(true);
+      setSelected(new Set(match.rows));
+      const extra = [
+        match.alreadyHidden && `${match.alreadyHidden} already hidden here`,
+        match.skipped && `${match.skipped} not on this e-reader or kept for safety`,
+      ].filter(Boolean).join(", ");
+      setNotice(
+        (match.rows.length
+          ? `Ticked ${plural(match.rows.length, "app")} from ${saved.model ? `the list saved on ${saved.model}` : "your saved list"}. Check them, then press Remove.`
+          : "Nothing in that list is left to hide on this e-reader.") + (extra ? ` (${extra}.)` : ""),
+      );
+    } catch (e) {
+      setNotice(null);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+    // The link is at the bottom of the list; the result shows near the top.
+    requestAnimationFrame(() => document.querySelector("main [role=alert], main .note[role=status]")?.scrollIntoView({ block: "center" }));
   }
 
   async function connect(kind: "usb" | "demo") {
@@ -310,6 +365,7 @@ function App() {
     );
     if (shellRef.current !== active) return;
     setPhase({ name: "done", action, results });
+    void refreshHealth(active);
     try {
       const snap = await readDevice(active);
       if (shellRef.current === active) {
@@ -461,7 +517,9 @@ function App() {
                   {snapshot.ramMb ? ` · ${snapshot.ramMb} MB memory` : ""} · {plural(snapshot.packages.length, "app")}
                   {lists.userApps ? ` · ${plural(lists.userApps, "app")} you installed (not touched)` : ""}
                 </div>
+                {health && healthLine(health) && <div class="facts">{healthLine(health)}</div>}
               </div>
+              <button type="button" class="btn quiet small" onClick={() => setShotOpen(true)}><CameraIcon /> Screenshot</button>
             </section>
             {lists.profile ? (
               <div class="note good"><b>The suggestions below were checked on a real {lists.profile.name}</b>{lists.profile.credit ?? ""}</div>
@@ -469,11 +527,14 @@ function App() {
               <div class="note warn"><b>We don't have a checked list for this model yet</b>Clean Slate is using general rules and being extra careful: your home screen, keyboard and web engine are locked, and anything it doesn't know is left alone.</div>
             )}
             <div class="maintabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === "clean"} onClick={() => setTab("clean")}>Clean up</button>
-              <button type="button" role="tab" aria-selected={tab === "apps"} onClick={() => setTab("apps")}>Add apps</button>
+              {TABS.map((t) => <button type="button" role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>)}
             </div>
 
-            {tab === "apps" ? (
+            {tab === "books" && shell ? (
+              <BooksTab shell={shell} health={health} onSent={() => shell && void refreshHealth(shell)} />
+            ) : tab === "settings" && shell ? (
+              <SettingsTab shell={shell} />
+            ) : tab === "apps" ? (
               <AddApps
                 snapshot={snapshot}
                 state={installing}
@@ -563,7 +624,15 @@ function App() {
               </details>
             )}
 
-            <p style="margin-top:18px"><button type="button" class="linkbtn" onClick={() => setShowIds(!showIds)}>{showIds ? "Hide technical app ids" : "Show technical app ids"}</button></p>
+            <p class="tools">
+              <button type="button" class="linkbtn" onClick={() => setShowIds(!showIds)}>{showIds ? "Hide technical app ids" : "Show technical app ids"}</button>
+              {lists.hidden.length > 0 && <button type="button" class="linkbtn" onClick={saveList}>Save this cleanup as a file</button>}
+              <button type="button" class="linkbtn" onClick={() => listInput.current?.click()}>Load a saved cleanup</button>
+            </p>
+            <input
+              ref={listInput} type="file" hidden accept=".json,application/json"
+              onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void loadList(file); }}
+            />
 
             <div class="bar">
               <div class="inner">
@@ -652,6 +721,7 @@ function App() {
       </Confirm>
 
       <Guide open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {shell && <ScreenshotDialog shell={shell} open={shotOpen} onClose={() => setShotOpen(false)} name={deviceName} />}
     </div>
   );
 }

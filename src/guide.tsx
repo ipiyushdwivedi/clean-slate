@@ -140,6 +140,7 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             <li><a href="#g-choose">Choose and remove</a></li>
             <li><a href="#g-restore">Bring an app back</a></li>
             <li><a href="#g-add">Add apps</a></li>
+            <li><a href="#g-more">Books, settings and screenshots</a></li>
             <li><a href="#g-fix">If something goes wrong</a></li>
             <li><a href="#g-faq">Common questions</a></li>
           </ul>
@@ -201,6 +202,24 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             get the rest from there without a cable.
           </p>
 
+          <h3 id="g-more">Books, settings and screenshots</h3>
+          <ul>
+            <li>
+              <b>Books</b> copies book files into the e-reader's Books folder. Choose several at once or drop them on
+              the box. If a book with the same name is already there, it stays and the new copy gets a number.
+            </li>
+            <li>
+              <b>Settings</b> switches off Android's animations, which e-ink screens show as flicker and smears, and
+              sets how long the screen stays on without a touch.
+            </li>
+            <li><b>Screenshot</b>, next to your e-reader's name, shows what its screen shows right now and lets you save it.</li>
+            <li>
+              <b>Save this cleanup as a file</b>, under the app list, keeps a list of everything hidden. After a factory
+              reset or firmware update, or on a second e-reader of the same kind, press <b>Load a saved cleanup</b> to tick
+              the same apps again. Apps kept for safety are never ticked from a list.
+            </li>
+          </ul>
+
           <h3 id="g-fix">If something goes wrong</h3>
           <dl class="fix">
             <dt>The e-reader isn't in the browser's list</dt>
@@ -247,7 +266,7 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             <dt>Does this page send anything to a server?</dt>
             <dd>No. It runs entirely in your browser and talks only to the e-reader over the cable. It has no account, no tracking and no server.</dd>
             <dt>Will hidden apps come back by themselves?</dt>
-            <dd>A factory reset brings all of them back. A firmware update may bring some back; run Clean Slate again afterwards.</dd>
+            <dd>A factory reset brings all of them back. A firmware update may bring some back. If you saved your cleanup as a file, load it to tick the same apps again.</dd>
             <dt>Does it free storage space?</dt>
             <dd>Very little. The gain is memory and battery, plus a tidier app list. The apps' files stay in the system area, which you couldn't use anyway.</dd>
             <dt>Does it void my warranty or root the e-reader?</dt>
