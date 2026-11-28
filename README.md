@@ -90,6 +90,8 @@ bun run live-check
 | `src/transport/demo.ts` | A pretend e-reader for the demo and tests |
 | `src/main.tsx`, `src/guide.tsx` | The interface and the built-in guide |
 
+Adding `?demo` to the address opens the demo e-reader directly, `?demo=apps` opens its Add apps tab, and `?guide` opens the guide.
+
 ## Licence
 
-MIT. Not affiliated with any e-reader maker.
+MIT. Headings are set in [Literata](https://github.com/googlefonts/literata), bundled with the page under the SIL Open Font License. Not affiliated with any e-reader maker.

@@ -4,7 +4,7 @@ const FDROID = "F-Droid";
 const GITHUB = "GitHub";
 /** One download that runs on every processor. */
 const anyProcessor = (what: string) => ({ "*": what });
-const FDROID_BUTTON = "the Download APK link under the newest version. One file works on every processor.";
+const FDROID_BUTTON = "Download APK, under the newest version. It fits every processor.";
 
 /**
  * Apps that work well on e-ink screens. All are free and open source.
@@ -26,7 +26,7 @@ export const RECOMMENDED: RecommendedApp[] = [
     category: "Reading", name: "Librera Reader", ids: ["com.foobnix.pro.pdf.reader", "com.foobnix.pdf.reader"],
     why: "A simple reader with a library view and an e-ink mode.",
     source: FDROID, url: "https://f-droid.org/packages/com.foobnix.pro.pdf.reader/",
-    pick: anyProcessor(FDROID_BUTTON + " It is large, about 120 MB."),
+    pick: anyProcessor(FDROID_BUTTON + " About 120 MB."),
   },
   {
     category: "Reading", name: "EinkBro", ids: ["info.plateaukao.einkbro", "info.plateaukao.einkbro.g"],
@@ -50,7 +50,7 @@ export const RECOMMENDED: RecommendedApp[] = [
     category: "Getting more apps", name: "F-Droid", ids: ["org.fdroid.fdroid"],
     why: "A store for free, open-source apps that also keeps them updated. Install this first and you can get most of this list from the e-reader itself, and it picks the right processor for you.",
     source: "f-droid.org", url: "https://f-droid.org/",
-    pick: anyProcessor("the Download F-Droid button. One file works on every processor."),
+    pick: anyProcessor("the Download F-Droid button. It fits every processor."),
   },
   {
     category: "Getting more apps", name: "Aurora Store", ids: ["com.aurora.store"],

@@ -133,7 +133,7 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
           <button type="button" class="btn quiet small" onClick={onClose}>Close</button>
         </div>
         <div class="guide-body">
-          <ul class="toc">
+          <ul class="toc" aria-label="In this guide">
             <li><a href="#g-what">What it does</a></li>
             <li><a href="#g-need">What you need</a></li>
             <li><a href="#g-debug">Turn on USB debugging and connect</a></li>

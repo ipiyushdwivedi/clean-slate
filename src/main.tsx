@@ -45,14 +45,26 @@ function LockIcon() {
   );
 }
 
-function Chips({ row }: { row: AppRow }) {
-  return (
-    <>
-      {row.hasIcon && <span class="chip">on your home screen</span>}
-      {row.memoryKb >= 1024 && <span class="chip mem">using {mb(row.memoryKb)} MB now</span>}
-      {row.members && <span class="chip">{plural(row.members.length, "app")}</span>}
-    </>
-  );
+const ICON = { fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+
+function CheckIcon() {
+  return <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" {...ICON}><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>;
+}
+function AlertIcon() {
+  return <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" {...ICON}><path d="M10 5.5v5.5M10 14.2v.3" /><circle cx="10" cy="10" r="7.5" /></svg>;
+}
+function ExternalIcon() {
+  return <svg class="ico small" viewBox="0 0 20 20" aria-hidden="true" {...ICON}><path d="M8 5h7v7M15 5l-9 9" /></svg>;
+}
+
+/** Quiet facts about a row: where it shows up and what it costs. */
+function Meta({ row }: { row: AppRow }) {
+  const facts = [
+    row.members && plural(row.members.length, "app"),
+    row.hasIcon && "on your home screen",
+    row.memoryKb >= 1024 && `using ${mb(row.memoryKb)} MB now`,
+  ].filter(Boolean);
+  return facts.length ? <span class="meta">{facts.join(" · ")}</span> : null;
 }
 
 function PickRow({ row, checked, onToggle, showId }: { row: AppRow; checked: boolean; onToggle: () => void; showId?: boolean }) {
@@ -60,7 +72,8 @@ function PickRow({ row, checked, onToggle, showId }: { row: AppRow; checked: boo
     <li>
       <label class="row">
         <input type="checkbox" checked={checked} onChange={onToggle} />
-        <span class="name">{row.name} <Chips row={row} /></span>
+        <span class="name">{row.name}</span>
+        <Meta row={row} />
         <span class="about">{row.about}</span>
         {row.note && row.verdict === "optional" && <span class="lose"><b>You lose:</b> {row.note}</span>}
         {showId && <span class="id">{row.members ? row.members.join(" · ") : row.id}</span>}
@@ -106,8 +119,7 @@ function AddApps(props: {
     <>
       {abi.abi && (
         <section class="need" aria-label="Which download to choose">
-          <div class="need-label">Your e-reader needs</div>
-          <div class="need-value">{abi.plain} <code>{abi.abi}</code></div>
+          <h2>This e-reader needs {abi.plain} files <code>{abi.abi}</code></h2>
           <p>
             Many apps offer a separate download for each processor type, and the first one on the page is usually for
             newer 64-bit devices. Pick the file with <code>{abi.abi}</code> or <code>universal</code> in its name.
@@ -159,11 +171,10 @@ function AddApps(props: {
           <ul class="rows">
             {rows.filter((r) => r.category === category).map((app) => (
               <li>
-                <div class="row">
-                  <span />
+                <div class="row plain">
                   <span class="name">{app.name}{app.installed && <span class="chip live">Installed</span>}</span>
                   <span class="side">
-                    <a class="btn quiet small" href={app.url} target="_blank" rel="noopener noreferrer">Get it from {app.source} ↗</a>
+                    <a class="btn quiet small" href={app.url} target="_blank" rel="noopener noreferrer">Get it from {app.source} <ExternalIcon /></a>
                   </span>
                   <span class="about">{app.why}</span>
                   {!app.installed && (() => {
@@ -201,6 +212,13 @@ function App() {
   const [installing, setInstalling] = useState<InstallState>({ status: "idle" });
   const fileInput = useRef<HTMLInputElement>(null);
   const shellRef = useRef<Shell | null>(null);
+
+  // Links can open the demo directly: "?demo" for the list, "?demo=apps" for the Add apps tab, "?guide" for the guide.
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    if (query.has("guide")) setGuideOpen(true);
+    if (query.has("demo")) void connect("demo").then(() => query.get("demo") === "apps" && setTab("apps"));
+  }, []);
 
   const lists: Classified | null = useMemo(() => (snapshot ? classify(snapshot) : null), [snapshot]);
   const pickable = lists ? [...lists.remove, ...lists.optional, ...(advanced ? lists.unknown : [])] : [];
@@ -397,15 +415,10 @@ function App() {
                   </div>
                 </>
               )}
-              <ol class="steps">
-                <li><b>Turn on USB debugging</b>Unlock the hidden Developer options menu, then flip one switch. Exact steps are below.</li>
-                <li><b>Plug in and connect</b>Use a cable that carries data, then tap Allow on the e-reader.</li>
-                <li><b>Pick what goes</b>Safe choices are ticked for you. Risky ones are locked.</li>
-              </ol>
             </section>
-            <section class="card">
-              <h2>Before you connect: turn on USB debugging</h2>
-              <p style="color:var(--soft);margin-top:6px">Three short parts, done once on the e-reader. Choose your model for the exact steps.</p>
+            <section class="prep">
+              <h2>Before you connect, turn on USB debugging</h2>
+              <p class="hint">Three short parts, done once on the e-reader. Choose your model for the exact steps.</p>
               <UsbDebuggingSteps />
               <button type="button" class="linkbtn" onClick={() => setGuideOpen(true)}>Read the full guide, including Windows and Linux set-up</button>
             </section>
@@ -509,9 +522,8 @@ function App() {
                 <ul class="rows">
                   {lists.hidden.map((row) => (
                     <li>
-                      <div class="row">
-                        <span />
-                        <span class="name">{row.name}{row.members && <span class="chip">{row.hiddenMembers!.length} of {row.members.length} hidden</span>}</span>
+                      <div class="row plain">
+                        <span class="name">{row.name}{row.members && <span class="meta inline">{row.hiddenMembers!.length} of {row.members.length} hidden</span>}</span>
                         <span class="side"><button type="button" class="btn quiet small" onClick={() => run("restore", packagesFor([row], "restore"))}>Restore</button></span>
                         <span class="about">{row.about}</span>
                         {showIds && <span class="id">{(row.hiddenMembers ?? [row.id]).join(" · ")}</span>}
@@ -546,7 +558,7 @@ function App() {
                   <ul class="rows">
                     {lists.unknown.map((row) => advanced
                       ? <PickRow row={row} checked={selected.has(row.id)} onToggle={() => toggle(row.id)} showId />
-                      : <li><div class="row"><span /><span class="name">{row.name}</span><span class="id">{row.id}</span></div></li>)}
+                      : <li><div class="row plain"><span class="name">{row.name}</span><span class="id">{row.id}</span></div></li>)}
                   </ul>
                 </div>
               </details>
@@ -584,7 +596,7 @@ function App() {
             <progress max={phase.total} value={phase.results.length} />
             <ul class="log">
               {phase.results.map((r) => (
-                <li class={r.ok ? "ok" : "fail"}><span class="mark">{r.ok ? "✓" : "!"}</span><span>{nameOf(r.id)}{!r.ok && <small>{r.detail}</small>}</span></li>
+                <li class={r.ok ? "ok" : "fail"}><span class="mark">{r.ok ? <CheckIcon /> : <AlertIcon />}</span><span>{nameOf(r.id)}{!r.ok && <small>{r.detail}</small>}</span></li>
               ))}
             </ul>
           </section>
@@ -603,7 +615,7 @@ function App() {
                   : "Restored apps come back as new. Restart the e-reader if one doesn't show up straight away."}
               </p>
               {failed.length > 0 && (
-                <ul class="log">{failed.map((r) => <li class="fail"><span class="mark">!</span><span>{nameOf(r.id)}<small>{r.detail}</small></span></li>)}</ul>
+                <ul class="log">{failed.map((r) => <li class="fail"><span class="mark"><AlertIcon /></span><span>{nameOf(r.id)}<small>{r.detail}</small></span></li>)}</ul>
               )}
               <div class="actions" style="margin-top:18px">
                 {shell?.kind === "usb" && !rebooted && (
