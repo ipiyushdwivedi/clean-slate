@@ -398,14 +398,14 @@ function App() {
                 </>
               )}
               <ol class="steps">
-                <li><b>Turn on USB debugging</b>A switch in the e-reader's settings. Steps are below.</li>
+                <li><b>Turn on USB debugging</b>Unlock the hidden Developer options menu, then flip one switch. Exact steps are below.</li>
                 <li><b>Plug in and connect</b>Use a cable that carries data, then tap Allow on the e-reader.</li>
                 <li><b>Pick what goes</b>Safe choices are ticked for you. Risky ones are locked.</li>
               </ol>
             </section>
             <section class="card">
-              <h2>First, turn on USB debugging</h2>
-              <p style="color:var(--soft);margin-top:6px">Choose your e-reader for the exact steps.</p>
+              <h2>Before you connect: turn on USB debugging</h2>
+              <p style="color:var(--soft);margin-top:6px">Three short parts, done once on the e-reader. Choose your model for the exact steps.</p>
               <UsbDebuggingSteps />
               <button type="button" class="linkbtn" onClick={() => setGuideOpen(true)}>Read the full guide, including Windows and Linux set-up</button>
             </section>

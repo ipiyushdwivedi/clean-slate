@@ -293,3 +293,20 @@ describe("which file to pick", () => {
     expect(fileHint(obtainium, ["x86"])).toBeNull();
   });
 });
+
+import { GENERIC_USB_DEBUGGING, PROFILES } from "../src/core/devices.ts";
+
+describe("USB debugging instructions", () => {
+  test("every model explains unlocking Developer options, or says why it isn't needed", () => {
+    for (const guide of [GENERIC_USB_DEBUGGING, ...PROFILES.map((p) => p.usbDebugging)]) {
+      expect(guide.enable.length).toBeGreaterThan(0);
+      expect(guide.enable.join(" ")).toMatch(/USB debug/i);
+      if (guide.unlock) {
+        expect(guide.unlock.join(" ")).toMatch(/Build number/);
+        expect(guide.unlock.join(" ")).toMatch(/seven times/);
+        expect(guide.enable.join(" ")).toMatch(/Developer options/);
+      }
+    }
+    expect(GENERIC_USB_DEBUGGING.unlock).not.toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import { GOOGLE_BUNDLE } from "./knowledge.ts";
-import type { DeviceProfile } from "./types.ts";
+import type { DeviceProfile, UsbDebuggingGuide } from "./types.ts";
 
 const prop = (props: Record<string, string>, key: string) => (props[key] ?? "").trim();
 
@@ -17,13 +17,20 @@ const boyueX6: DeviceProfile = {
     "com.cghs.stresstest": { name: "Factory stress test", about: "Reboot and endurance tests used on the production line. It keeps running in the background.", verdict: "remove" },
   },
   bundles: [GOOGLE_BUNDLE],
-  usbDebugging: [
-    "Open Settings from the home screen.",
-    "Tap the round arrow beside the device details at the top. It opens About device.",
-    "If you don't see Developer options in that list, tap Build number seven times until it appears.",
-    "Open Developer options and turn on USB debugging.",
-    "Plug the e-reader into this device with a cable that carries data.",
-  ],
+  usbDebugging: {
+    unlock: [
+      "From the home screen, open Settings.",
+      "Tap the round arrow to the right of the device details at the top. This opens About device.",
+      "Find Build number in the list and tap it seven times in a row. A message confirms that Developer options is unlocked.",
+      "Developer options now appears near the bottom of the same About device list.",
+    ],
+    enable: [
+      "In About device, tap Developer options.",
+      "Check that the switch at the top of the page is on.",
+      "Scroll to the Debugging section and turn on USB debugging. Tap OK if it asks you to confirm.",
+    ],
+    basis: "screens",
+  },
 };
 
 /** Onyx Boox C69 M Star (Star Education edition). App list from the MIT-licensed boox-debloat project. */
@@ -51,23 +58,32 @@ const booxC69: DeviceProfile = {
     "vendor.qti.iwlan": { name: "Wi-Fi calling", about: "Phone calls over Wi-Fi through a mobile carrier.", verdict: "remove" },
   },
   bundles: [GOOGLE_BUNDLE],
-  usbDebugging: [
-    "On the e-reader, open Apps.",
-    "Tap the menu at the top right, then App management.",
-    "Turn on USB Debug Mode.",
-    "Plug the e-reader into this device with a cable that carries data.",
-  ],
+  usbDebugging: {
+    unlock: null,
+    enable: [
+      "On the e-reader, open Apps.",
+      "Tap the menu at the top right, then App management.",
+      "Turn on USB Debug Mode.",
+    ],
+    basis: "reported",
+  },
 };
 
 export const PROFILES: DeviceProfile[] = [boyueX6, booxC69];
 
-export const GENERIC_USB_DEBUGGING = [
-  "Open Settings on the e-reader.",
-  "Find About (sometimes About tablet or Device info) and tap Build number seven times.",
-  "Go back and open Developer options. It may be under System.",
-  "Turn on USB debugging.",
-  "Plug the e-reader into this device with a cable that carries data.",
-];
+export const GENERIC_USB_DEBUGGING: UsbDebuggingGuide = {
+  unlock: [
+    "Open Settings on the e-reader.",
+    "Find About. It may be called About tablet, About device or Device info, and is often at the bottom or under System.",
+    "Find Build number and tap it seven times in a row. A message confirms that Developer options is unlocked. Some makers use Version number or Software version instead.",
+  ],
+  enable: [
+    "Go back one screen and open Developer options. It is usually in Settings, under System, or in the About screen.",
+    "Check that the switch at the top of the page is on.",
+    "Turn on USB debugging, in the Debugging section. Tap OK if it asks you to confirm.",
+  ],
+  basis: "general",
+};
 
 export function findProfile(props: Record<string, string>): DeviceProfile | null {
   return PROFILES.find((profile) => profile.matches(props)) ?? null;

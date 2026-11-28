@@ -33,6 +33,23 @@ export interface Bundle {
   members: string[];
 }
 
+export interface UsbDebuggingGuide {
+  /**
+   * Steps to reveal the hidden Developer options menu.
+   * `null` means this model has its own switch and doesn't need Developer options.
+   */
+  unlock: string[] | null;
+  /** Steps to switch USB debugging on, once any unlocking is done. */
+  enable: string[];
+  /**
+   * How far these steps are verified:
+   * "screens"  – the menus were seen on a real device, but the unlock step wasn't re-run;
+   * "reported" – taken from other owners' instructions;
+   * "general"  – standard Android, for models we don't know.
+   */
+  basis: "screens" | "reported" | "general";
+}
+
 export interface DeviceProfile {
   id: string;
   name: string;
@@ -40,7 +57,7 @@ export interface DeviceProfile {
   apps: Record<string, Knowledge>;
   bundles?: Bundle[];
   /** How to switch on USB debugging on this model. */
-  usbDebugging: string[];
+  usbDebugging: UsbDebuggingGuide;
   credit?: string;
 }
 

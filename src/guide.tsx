@@ -16,25 +16,56 @@ const OS_NAMES: Record<Os, string> = {
   windows: "Windows", mac: "Mac", linux: "Linux", chromeos: "Chromebook", android: "Android phone",
 };
 
-/** Steps for switching on USB debugging, with a picker for the models we know. */
+/** Staged steps for switching on USB debugging, with a picker for the models we know. */
 export function UsbDebuggingSteps({ profileId }: { profileId?: string }) {
   const [chosen, setChosen] = useState(profileId ?? "other");
-  const steps = PROFILES.find((p) => p.id === chosen)?.usbDebugging ?? GENERIC_USB_DEBUGGING;
+  const profile = PROFILES.find((p) => p.id === chosen);
+  const guide = profile?.usbDebugging ?? GENERIC_USB_DEBUGGING;
+  let stage = 0;
   return (
-    <div>
+    <div class="stages">
       <div class="tabs" role="group" aria-label="Your e-reader">
         {PROFILES.map((p) => (
           <button type="button" aria-pressed={chosen === p.id} onClick={() => setChosen(p.id)}>{p.name}</button>
         ))}
         <button type="button" aria-pressed={chosen === "other"} onClick={() => setChosen("other")}>Another e-reader</button>
       </div>
-      <ol>{steps.map((step) => <li>{step}</li>)}</ol>
-      {chosen === "other" && (
-        <p>
-          Menu names differ between makers. If you can't find Developer options, search the web for your model's name
-          plus "USB debugging".
-        </p>
+
+      {guide.unlock ? (
+        <section class="stage">
+          <h4><span class="stage-no">{++stage}</span>Unlock Developer options</h4>
+          <p class="stage-why">
+            USB debugging lives in a settings menu called Developer options, which Android hides until you unlock it.
+            You only do this once. If you can already see Developer options, skip to the next part.
+          </p>
+          <ol>{guide.unlock.map((step) => <li>{step}</li>)}</ol>
+        </section>
+      ) : (
+        <p class="stage-why">This model has its own USB debugging switch, so you don't need to unlock Developer options.</p>
       )}
+
+      <section class="stage">
+        <h4><span class="stage-no">{++stage}</span>Turn on USB debugging</h4>
+        <ol>{guide.enable.map((step) => <li>{step}</li>)}</ol>
+      </section>
+
+      <section class="stage">
+        <h4><span class="stage-no">{++stage}</span>Plug in and allow this computer</h4>
+        <ol>
+          <li>Connect the e-reader with a USB cable that carries data. Cables that came with a charger often carry power only.</li>
+          <li>Press <b>Connect e-reader</b> on this page and choose the e-reader in the browser's list.</li>
+          <li>The e-reader asks <b>Allow USB debugging?</b> Tick <b>Always allow from this computer</b> and tap <b>OK</b>.</li>
+        </ol>
+      </section>
+
+      <p class="stage-note">
+        {guide.basis === "general" &&
+          "Menu names differ between makers. If you can't find Build number or Developer options, search the web for your model's name plus \"USB debugging\"."}
+        {guide.basis === "screens" &&
+          `The menu path was checked on a real ${profile!.name}. The seven-tap unlock is standard Android and wasn't re-run there, because that device was already unlocked.`}
+        {guide.basis === "reported" &&
+          `These steps come from other owners' instructions for the ${profile!.name}. We haven't followed them on one ourselves.`}
+      </p>
     </div>
   );
 }
@@ -105,8 +136,7 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
           <ul class="toc">
             <li><a href="#g-what">What it does</a></li>
             <li><a href="#g-need">What you need</a></li>
-            <li><a href="#g-debug">Turn on USB debugging</a></li>
-            <li><a href="#g-connect">Connect</a></li>
+            <li><a href="#g-debug">Turn on USB debugging and connect</a></li>
             <li><a href="#g-choose">Choose and remove</a></li>
             <li><a href="#g-restore">Bring an app back</a></li>
             <li><a href="#g-add">Add apps</a></li>
@@ -133,22 +163,15 @@ export function Guide({ open, onClose, profileId }: { open: boolean; onClose: ()
           </ul>
           <OsSetup />
 
-          <h3 id="g-debug">1. Turn on USB debugging</h3>
-          <p>USB debugging is the switch that lets another device manage the e-reader's apps. It is off by default.</p>
+          <h3 id="g-debug">Turn on USB debugging and connect</h3>
+          <p>
+            USB debugging is the switch that lets another device manage the e-reader's apps. It is off by default, and
+            on most e-readers it sits inside a hidden menu that has to be unlocked first.
+          </p>
           <UsbDebuggingSteps profileId={profileId} />
+          <p id="g-connect">The page then reads the list of apps. On older e-readers this takes up to 20 seconds.</p>
 
-          <h3 id="g-connect">2. Connect</h3>
-          <ol>
-            <li>Press <b>Connect e-reader</b> on this page.</li>
-            <li>The browser shows a small list of USB devices. Choose your e-reader and press <b>Connect</b>.</li>
-            <li>
-              Look at the e-reader. It asks <b>Allow USB debugging?</b> Tick <b>Always allow from this computer</b> and
-              tap <b>OK</b> or <b>Allow</b>. Wake the screen if it has gone to sleep.
-            </li>
-          </ol>
-          <p>The page then reads the list of apps. On older e-readers this takes up to 20 seconds.</p>
-
-          <h3 id="g-choose">3. Choose and remove</h3>
+          <h3 id="g-choose">Choose and remove</h3>
           <ul>
             <li><b>Recommended to remove</b> is already ticked. These are safe on any e-reader of this kind.</li>
             <li><b>Your choice</b> is not ticked. Each one says what you would lose. Tick only what you're sure about.</li>
