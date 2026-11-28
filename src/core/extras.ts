@@ -143,7 +143,8 @@ export function uniqueName(name: string, taken: string[]): string {
 
 export const isBook = (name: string) => BOOK_TYPES.includes(name.split(".").pop()?.toLowerCase() ?? "");
 
-export const LIST_BOOKS_COMMAND = `mkdir -p ${BOOKS_FOLDER} 2>/dev/null; stat -c '%s|%n' ${BOOKS_FOLDER}/* 2>/dev/null; true`;
+// Files only: KOReader keeps a "<book>.sdr" folder of notes beside each book.
+export const LIST_BOOKS_COMMAND = `mkdir -p ${BOOKS_FOLDER} 2>/dev/null; find ${BOOKS_FOLDER}/ -maxdepth 1 -type f -exec stat -c '%s|%n' {} + 2>/dev/null; true`;
 
 export function parseBooks(output: string): Book[] {
   return output
@@ -151,7 +152,8 @@ export function parseBooks(output: string): Book[] {
     .map((l) => l.replace(/\r$/, ""))
     .map((l) => l.match(/^(\d+)\|(.+)$/))
     .filter((m): m is RegExpMatchArray => !!m && m[2].startsWith(BOOKS_FOLDER + "/"))
-    .map((m) => ({ name: m[2].slice(BOOKS_FOLDER.length + 1), bytes: Number(m[1]) }))
+    .map((m) => ({ name: m[2].slice(BOOKS_FOLDER.length + 1).replace(/^\/+/, ""), bytes: Number(m[1]) }))
+    .filter((b) => b.name && !b.name.includes("/"))
     .filter((b) => !b.name.startsWith("."))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -291,4 +293,164 @@ export function matchSavedList(saved: SavedList, lists: Pick<Classified, "remove
     alreadyHidden,
     skipped: saved.hidden.filter((id) => !covered.has(id) && !hiddenIds.has(id)).length,
   };
+}
+
+/** Puts any text inside single quotes for the e-reader's shell. */
+export const shellQuote = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
+
+/** Deletes one book from the Books folder and tells the library it's gone. */
+export async function deleteBook(shell: Shell, name: string): Promise<SendResult> {
+  if (!name || name.includes("/") || name === "." || name === ".." || /[\u0000-\u001f]/.test(name)) {
+    return { file: name, name, ok: false, detail: "That isn't a book in the Books folder." };
+  }
+  const path = `${BOOKS_FOLDER}/${name}`;
+  try {
+    await shell.run(`rm -f ${shellQuote(path)}`);
+    await shell.run(`am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d '${fileUri(path)}' >/dev/null 2>&1`);
+    const gone = !(await listBooks(shell)).some((b) => b.name === name);
+    return { file: name, name, ok: gone, detail: gone ? "Deleted" : "The e-reader didn't delete it." };
+  } catch (e) {
+    return { file: name, name, ok: false, detail: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Clock                                                               */
+/* ------------------------------------------------------------------ */
+
+export interface Clock {
+  /** What the e-reader thinks the time is, as a normal timestamp. */
+  deviceMs: number;
+  /** How far the e-reader is off from this computer. Positive means it's ahead. */
+  driftMs: number;
+  /** The e-reader's offset from UTC, in minutes. */
+  offsetMin: number;
+  zone: string;
+  automatic: boolean;
+}
+
+export const CLOCK_COMMAND = "date +%s%z; getprop persist.sys.timezone; settings get global auto_time";
+
+export function parseClock(output: string, nowMs: number): Clock | null {
+  const lines = output.split("\n").map((l) => l.trim());
+  const m = lines[0]?.match(/^(\d+)([+-])(\d\d)(\d\d)$/);
+  if (!m) return null;
+  const deviceMs = Number(m[1]) * 1000;
+  return {
+    deviceMs,
+    driftMs: deviceMs - nowMs,
+    offsetMin: (m[2] === "-" ? -1 : 1) * (Number(m[3]) * 60 + Number(m[4])),
+    zone: lines[1] ?? "",
+    automatic: lines[2] === "1",
+  };
+}
+
+export async function readClock(shell: Shell): Promise<Clock | null> {
+  try {
+    const before = Date.now();
+    const out = await shell.run(CLOCK_COMMAND);
+    return parseClock(out, (before + Date.now()) / 2);
+  } catch {
+    return null;
+  }
+}
+
+export interface ClockProblem {
+  /** More than five minutes out. */
+  wrongTime: boolean;
+  /** Set to a different time zone from this computer. */
+  wrongZone: boolean;
+  /** The e-reader's idea of the date and time, written as it would show it. */
+  shows: string;
+}
+
+/** `computerOffsetMin` is this computer's offset from UTC in minutes (east is positive). */
+export function clockProblem(clock: Clock | null, computerOffsetMin: number): ClockProblem | null {
+  if (!clock) return null;
+  const wrongTime = Math.abs(clock.driftMs) > 5 * 60_000;
+  const wrongZone = clock.offsetMin !== computerOffsetMin;
+  if (!wrongTime && !wrongZone) return null;
+  const shows = new Date(clock.deviceMs + clock.offsetMin * 60_000).toLocaleString("en-GB", {
+    timeZone: "UTC", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+  return { wrongTime, wrongZone, shows };
+}
+
+/** "4 years", "3 days", "2 hours" — how far off, in the biggest unit that fits. */
+export function describeDrift(ms: number): string {
+  const abs = Math.abs(ms);
+  const units: [number, string][] = [[365.25 * 86400_000, "year"], [30.44 * 86400_000, "month"], [86400_000, "day"], [3600_000, "hour"], [60_000, "minute"]];
+  for (const [size, word] of units) {
+    const n = Math.floor(abs / size);
+    if (n >= 1) return `${n} ${word}${n === 1 ? "" : "s"}`;
+  }
+  return "less than a minute";
+}
+
+export async function openDateSettings(shell: Shell): Promise<void> {
+  await shell.run("am start -a android.settings.DATE_SETTINGS >/dev/null 2>&1");
+}
+
+/* ------------------------------------------------------------------ */
+/* Typing and remote control                                           */
+/* ------------------------------------------------------------------ */
+
+/** Android's typing command only knows plain keyboard characters. */
+export function untypeable(text: string): string[] {
+  return [...new Set([...text].filter((c) => c !== "\n" && (c < " " || c > "~")))];
+}
+
+/**
+ * Turns text into typing commands. Lines become separate pieces with Enter between them;
+ * spaces are written "%s", which is how Android's typing command expects them.
+ */
+export function typeCommands(text: string, pressEnter = false): string[] {
+  const bad = untypeable(text);
+  if (bad.length) throw new Error(`The e-reader can't be sent ${bad.slice(0, 5).map((c) => `"${c}"`).join(", ")} this way. Type ${bad.length === 1 ? "it" : "them"} on the e-reader itself.`);
+  const commands: string[] = [];
+  text.split("\n").forEach((line, i) => {
+    if (i > 0) commands.push("input keyevent 66");
+    for (let at = 0; at < line.length; at += 80) {
+      commands.push(`input text ${shellQuote(line.slice(at, at + 80).replace(/ /g, "%s"))}`);
+    }
+  });
+  if (pressEnter) commands.push("input keyevent 66");
+  return commands;
+}
+
+export async function typeText(shell: Shell, text: string, pressEnter = false): Promise<void> {
+  for (const command of typeCommands(text, pressEnter)) await shell.run(command);
+}
+
+export const KEYS = { back: 4, home: 3, enter: 66, delete: 67, wake: 224, menu: 82 } as const;
+
+export async function pressKey(shell: Shell, key: keyof typeof KEYS): Promise<void> {
+  await shell.run(`input keyevent ${KEYS[key]}`);
+}
+
+const point = (n: number) => {
+  if (!Number.isFinite(n) || n < 0 || n > 20000) throw new Error("That point is off the screen.");
+  return Math.round(n);
+};
+
+export async function tap(shell: Shell, x: number, y: number): Promise<void> {
+  await shell.run(`input tap ${point(x)} ${point(y)}`);
+}
+
+export async function swipe(shell: Shell, x1: number, y1: number, x2: number, y2: number, ms = 300): Promise<void> {
+  await shell.run(`input swipe ${point(x1)} ${point(y1)} ${point(x2)} ${point(y2)} ${Math.min(Math.max(Math.round(ms), 50), 3000)}`);
+}
+
+/** Whether the screen is on. An asleep e-reader ignores taps and its screenshots come out black. */
+export async function isAwake(shell: Shell): Promise<boolean> {
+  const out = await shell.run("dumpsys power | grep -m1 mWakefulness=");
+  return !/Asleep|Dozing/i.test(out);
+}
+
+/** Wakes the screen if it's asleep. Returns true if it had to. */
+export async function ensureAwake(shell: Shell): Promise<boolean> {
+  if (await isAwake(shell)) return false;
+  await pressKey(shell, "wake");
+  await new Promise((resolve) => setTimeout(resolve, 800));
+  return true;
 }

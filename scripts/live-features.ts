@@ -3,14 +3,16 @@
 //   node scripts/live-features.ts [--usb] [screenshot.png]
 //
 // It changes two settings and restores them, sends one small test book and deletes it,
-// takes a screenshot, and hides then restores one harmless test app (com.android.cts.ctsshim).
+// takes a screenshot, hides then restores one harmless test app (com.android.cts.ctsshim),
+// reads the clock, and backs up KOReader then restores that same backup (files end up unchanged).
 import { writeFileSync } from "node:fs";
 import { classify } from "../src/core/classify.ts";
 import { applyAll, readDevice } from "../src/core/engine.ts";
 import {
-  BOOKS_FOLDER, describeSleep, formatSize, listBooks, makeSavedList, matchSavedList, parseSavedList,
-  readHealth, readTweaks, sendBook, setAnimations, setSleep, takeScreenshot,
+  BOOKS_FOLDER, clockProblem, deleteBook, describeDrift, describeSleep, formatSize, listBooks, makeSavedList, matchSavedList,
+  parseSavedList, readClock, readHealth, readTweaks, sendBook, setAnimations, setSleep, takeScreenshot,
 } from "../src/core/extras.ts";
+import { makeBackup, openBackup, readBackupPlan, restoreBackup } from "../src/core/koreader.ts";
 import { pickShell } from "./shells.ts";
 
 const shell = await pickShell();
@@ -62,8 +64,8 @@ check(listed?.bytes === content.size, `listed with the right size (${listed?.byt
 const sum = (await shell.run(`md5sum '${BOOKS_FOLDER}/${sent.name.replace(/'/g, "'\\''")}'`)).split(" ")[0];
 const expected = (await import("node:crypto")).createHash("md5").update(Buffer.from(await content.arrayBuffer())).digest("hex");
 check(sum === expected, "copy is byte-for-byte identical");
-await shell.run(`rm -f '${BOOKS_FOLDER}/${sent.name.replace(/'/g, "'\\''")}'`);
-check(!(await listBooks(shell)).some((b) => b.name === sent.name), "test book deleted again");
+const removed = await deleteBook(shell, sent.name);
+check(removed.ok && !(await listBooks(shell)).some((b) => b.name === sent.name), "test book deleted again with Delete");
 
 console.log("Screenshot");
 const shot = await time("capture and copy", () => takeScreenshot(shell));
@@ -97,6 +99,34 @@ check(
   JSON.stringify(end.hidden.map((r) => r.id)) === JSON.stringify(start.hidden.map((r) => r.id)),
   "hidden apps are exactly as they were at the start",
 );
+
+console.log("Clock");
+const clock = await readClock(shell);
+const problem = clockProblem(clock, -new Date().getTimezoneOffset());
+console.log(`        e-reader ${problem?.shows ?? "matches"} (${clock?.zone}, automatic ${clock?.automatic ? "on" : "off"}); off by ${describeDrift(clock?.driftMs ?? 0)}`);
+check(clock !== null, "clock read");
+check(problem !== null === (Math.abs(clock!.driftMs) > 300_000 || clock!.offsetMin !== -new Date().getTimezoneOffset()), "warning matches the real difference");
+
+console.log("KOReader backup");
+const plan = await time("find files", () => readBackupPlan(shell));
+console.log(`        ${plan.files.length} files, ${Math.round(plan.bytes / 1024)} kB${plan.skipped ? `, ${plan.skipped} too big` : ""}`);
+check(plan.found && plan.files.some((f) => f.path === "koreader/settings.reader.lua"), "found KOReader's settings");
+check(!plan.files.some((f) => /\/(cache|help|ota)\//.test(f.path) || f.path.endsWith(".old")), "caches, help and old copies left out");
+const sums = async () => {
+  const out = await shell.run(plan.files.map((f) => `md5sum '/sdcard/${f.path.replace(/'/g, "'\\''")}'`).join("; "));
+  return out.split("\n").filter(Boolean).map((l) => l.split(/\s+/)[0]).join(",");
+};
+const sumsBefore = await sums();
+const zip = await time("copy into a zip", () => makeBackup(shell, plan, "live check"));
+const opened = await openBackup(zip);
+check(opened.entries.length === plan.files.length, `zip holds all ${opened.entries.length} files (${Math.round(zip.size / 1024)} kB)`);
+const crypto = await import("node:crypto");
+const zipSums = opened.entries.map((e) => crypto.createHash("md5").update(e.data).digest("hex")).join(",");
+check(zipSums === sumsBefore, "every file in the zip matches the e-reader byte for byte");
+const koreaderIds = (await readDevice(shell)).packages.filter((p) => p.installed && p.id.startsWith("org.koreader.")).map((p) => p.id);
+const restoredResult = await time("restore the same backup", () => restoreBackup(shell, opened, koreaderIds));
+check(restoredResult.failed.length === 0 && restoredResult.restored === plan.files.length, `restored ${restoredResult.restored} files`);
+check((await sums()) === sumsBefore, "after restoring, KOReader's files are exactly as before");
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nEverything passed, and the e-reader is back as it was.");
 await shell.close();

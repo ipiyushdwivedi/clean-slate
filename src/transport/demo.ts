@@ -67,6 +67,18 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
   const hidden = new Set<string>();
   const settings: Record<string, string> = { screen_off_timeout: "1800000" };
   const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101]]);
+  const enc = new TextEncoder();
+  // KOReader's own files and one book's highlights, as on a real e-reader.
+  const files = new Map<string, Uint8Array>([
+    ["/sdcard/koreader/settings.reader.lua", enc.encode('return {\n    ["night_mode"] = false,\n    ["copt_font_size"] = 22,\n}\n')],
+    ["/sdcard/koreader/history.lua", enc.encode('return {\n    [1] = { ["file"] = "/sdcard/Books/The Odyssey.epub", ["time"] = 1795800000 },\n}\n')],
+    ["/sdcard/koreader/settings/statistics.sqlite3", new Uint8Array(4096)],
+    ["/sdcard/koreader/cache/cr3cache/cr3cache.inx", new Uint8Array(57)],
+    ["/sdcard/koreader/help/quickstart-en.html", enc.encode("<html></html>")],
+    ["/sdcard/Books/The Odyssey.sdr/metadata.epub.lua", enc.encode('return {\n    ["annotations"] = { [1] = { ["text"] = "Sing to me of the man, Muse" } },\n    ["percent_finished"] = 0.31,\n}\n')],
+  ]);
+  // Like the real X6 this demo is based on: four years behind, set to Shanghai time.
+  const clockBehindMs = 137_739_000_000;
   const present = () => APPS.filter((a) => !hidden.has(a.id));
   const list = (apps: DemoApp[], withPath = false) =>
     apps.map((a) => `package:${withPath ? a.path + "=" : ""}${a.id}`).join("\n");
@@ -103,7 +115,17 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         if (!app) APPS.push({ id: "info.plateaukao.einkbro", path: "/data/app/info.plateaukao.einkbro-1/base.apk", icon: true, user: true });
         return "Success";
       }
-      if (command.startsWith("rm -f ") || command.startsWith("mkdir -p /sdcard/Books;") || command === "mkdir -p /sdcard/Books") return "";
+      const removeBook = command.match(/^rm -f '\/sdcard\/Books\/(.+)'$/);
+      if (removeBook) {
+        books.delete(removeBook[1].replace(/'\\''/g, "'"));
+        return "";
+      }
+      if (command.startsWith("rm -f ") || (command.startsWith("mkdir -p ") && !command.includes("find "))) return "";
+      if (command.startsWith("date +%s%z")) return `${Math.floor((Date.now() - clockBehindMs) / 1000)}+0800\nAsia/Shanghai\n1`;
+      if (/^(input |am start |am force-stop )/.test(command)) return "";
+      if (command.startsWith("find /sdcard/koreader/")) {
+        return [...files].map(([path, data]) => `${data.length}|${path}`).join("\n");
+      }
       if (command.includes("@@cleanslate:battery")) {
         return "@@cleanslate:battery\n  AC powered: false\n  USB powered: true\n  status: 2\n  level: 78\n  scale: 100\n@@cleanslate:storage\n" +
           "Filesystem     1K-blocks    Used Available Use% Mounted on\n/data/media     11976684 1056956  10919728   9% /storage/emulated";
@@ -119,7 +141,7 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         }
         return "";
       }
-      if (command.includes("stat -c '%s|%n' /sdcard/Books/*")) {
+      if (command.includes("find /sdcard/Books/ -maxdepth 1 -type f")) {
         return [...books].map(([name, bytes]) => `${bytes}|/sdcard/Books/${name}`).join("\n");
       }
       if (command.startsWith("am broadcast")) return "";
@@ -147,14 +169,18 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
     },
     async push(remotePath: string, data: Blob, onProgress?: (fraction: number) => void) {
       for (const step of [0.25, 0.5, 0.75, 0.999]) {
-        await wait(delayMs);
+        await wait(delayMs / 4);
         onProgress?.(step);
       }
-      if (remotePath.startsWith("/sdcard/Books/")) books.set(remotePath.slice("/sdcard/Books/".length), data.size);
+      const name = remotePath.slice("/sdcard/Books/".length);
+      if (remotePath.startsWith("/sdcard/Books/") && !name.includes("/")) books.set(name, data.size);
+      else if (remotePath.startsWith("/sdcard/")) files.set(remotePath, new Uint8Array(await data.arrayBuffer()));
     },
-    async pull() {
-      await wait(delayMs * 2);
-      return new TextEncoder().encode(DEMO_SCREEN);
+    async pull(remotePath: string) {
+      await wait(delayMs / 2);
+      const file = files.get(remotePath);
+      if (file) return file;
+      return enc.encode(DEMO_SCREEN);
     },
     async close() {},
   };

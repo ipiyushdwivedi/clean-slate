@@ -17,7 +17,10 @@ Once connected, the other tabs help with the rest of setting up an e-reader:
 - **Add apps** suggests apps that suit e-ink screens and installs `.apk` files you've downloaded.
 - **Books** copies EPUB, PDF and other book files into the e-reader's `Books` folder. Several at once is fine, and a book already there is never replaced.
 - **Settings** turns off Android's animations, which smear on e-ink, and sets how long the screen stays on.
+- **Control** shows the e-reader's screen on the computer. Click to tap, drag to swipe, and type on the computer's keyboard instead of the e-ink one.
+- **Books** also deletes books, and backs up and restores KOReader's settings, history, highlights and notes as one zip file.
 - **Screenshot**, on the device card, saves a picture of the e-reader's screen.
+- A **clock warning** appears when the e-reader's date or time zone is wrong, which stops secure websites from opening, with a button that opens its Date & time settings.
 - **Save this cleanup as a file** keeps a list of what you hid. Load it after a factory reset or firmware update, or on a second e-reader of the same kind, to tick the same apps again.
 
 To undo, connect again and press **Restore** next to anything under **Hidden now**.
@@ -31,6 +34,8 @@ The full guide, with Windows and Linux set-up and troubleshooting, is built into
 - **Sends books** into `/sdcard/Books` and asks the media scanner to index them. Names that are already taken get a number; nothing is overwritten.
 - **Changes two settings** when asked: the three animation speeds (`settings put global …_scale 0`, or `settings delete` to go back to the default) and `screen_off_timeout`.
 - **Takes screenshots** with `screencap` into `/data/local/tmp`, copies the picture back, and deletes it from the e-reader.
+- **Remote control** uses `input tap`, `input swipe`, `input keyevent` and `input text`, and wakes the screen first if it's asleep.
+- **KOReader backups** copy `/sdcard/koreader` (without caches, help and old copies) and every `*.sdr` notes folder into a zip. A restore closes KOReader first and writes back only those kinds of files.
 - **Installs app files** by copying them to `/data/local/tmp`, running `pm install -r`, and deleting the copy. It never downloads apps itself; the recommended list only links to each app's own page.
 - **Never roots, unlocks or edits system files.**
 - **Sends nothing anywhere.** There is no server, account or tracking.
@@ -93,12 +98,19 @@ To try the extra features on a real e-reader. It changes two settings and puts t
 node scripts/live-features.ts
 ```
 
+To try remote control. It opens Settings, Date & time and the browser, types into the browser's address box, changes nothing, and ends on the home screen:
+
+```bash
+node scripts/live-control.ts
+```
+
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
 | `src/core/engine.ts` | Reads the device; hides and restores apps |
-| `src/core/extras.ts` | Battery and storage, e-ink settings, books, screenshots, saved lists |
+| `src/core/extras.ts` | Battery and storage, clock, e-ink settings, books, screenshots, remote control, saved lists |
+| `src/core/koreader.ts`, `src/core/zip.ts` | KOReader backup and restore, and the zip files they use |
 | `src/core/classify.ts` | Sorts apps into the four groups |
 | `src/core/knowledge.ts`, `src/core/devices.ts` | What each app is, and per-model lists |
 | `src/core/recommended.ts` | The recommended apps list, adapted from boox-debloat (MIT) |
@@ -106,7 +118,7 @@ node scripts/live-features.ts
 | `src/transport/demo.ts` | A pretend e-reader for the demo and tests |
 | `src/main.tsx`, `src/extras.tsx`, `src/guide.tsx` | The interface and the built-in guide |
 
-Adding `?demo` to the address opens the demo e-reader directly; `?demo=apps`, `?demo=books` and `?demo=settings` open those tabs, and `?guide` opens the guide.
+Adding `?demo` to the address opens the demo e-reader directly; `?demo=apps`, `?demo=books`, `?demo=settings` and `?demo=control` open those tabs, and `?guide` opens the guide.
 
 ## Licence
 

@@ -140,7 +140,7 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             <li><a href="#g-choose">Choose and remove</a></li>
             <li><a href="#g-restore">Bring an app back</a></li>
             <li><a href="#g-add">Add apps</a></li>
-            <li><a href="#g-more">Books, settings and screenshots</a></li>
+            <li><a href="#g-more">Books, backups, settings and control</a></li>
             <li><a href="#g-fix">If something goes wrong</a></li>
             <li><a href="#g-faq">Common questions</a></li>
           </ul>
@@ -202,11 +202,22 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             get the rest from there without a cable.
           </p>
 
-          <h3 id="g-more">Books, settings and screenshots</h3>
+          <h3 id="g-more">Books, backups, settings and control</h3>
           <ul>
             <li>
               <b>Books</b> copies book files into the e-reader's Books folder. Choose several at once or drop them on
               the box. If a book with the same name is already there, it stays and the new copy gets a number.
+              <b>Delete</b> next to a book removes it from the e-reader.
+            </li>
+            <li>
+              <b>KOReader backup</b>, on the same tab, saves KOReader's settings, reading history and every book's
+              highlights and notes as one zip file. <b>Restore a backup</b> puts them back, for example after a factory
+              reset. The file can hold logins KOReader saved, so keep it private.
+            </li>
+            <li>
+              <b>Control</b> shows the e-reader's screen. Click the picture to tap, drag to swipe, and use Back and Home.
+              You can also type on this keyboard and send the text to the e-reader, which is quicker than an e-ink
+              keyboard for Wi-Fi passwords. Only plain keyboard characters can be sent this way.
             </li>
             <li>
               <b>Settings</b> switches off Android's animations, which e-ink screens show as flicker and smears, and
@@ -219,6 +230,12 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
               the same apps again. Apps kept for safety are never ticked from a list.
             </li>
           </ul>
+
+          <p>
+            If the e-reader's clock is wrong, a warning appears under its name. A wrong date stops secure websites from
+            opening, so fix it with <b>Open Date &amp; time on the e-reader</b>. Clean Slate can't change the clock
+            itself: Android only lets the e-reader's own settings do that.
+          </p>
 
           <h3 id="g-fix">If something goes wrong</h3>
           <dl class="fix">

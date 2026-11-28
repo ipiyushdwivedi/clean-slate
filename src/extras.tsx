@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import {
-  BOOK_TYPES, type Book, describeSleep, formatSize, type Health, listBooks, readTweaks, type SendResult, sendBook,
-  setAnimations, setSleep, SLEEP_CHOICES, takeScreenshot, type Tweaks,
+  BOOK_TYPES, type Book, type Clock, clockProblem, deleteBook, ensureAwake, isAwake, describeDrift, describeSleep, formatSize, type Health,
+  listBooks, openDateSettings, pressKey, readTweaks, type SendResult, sendBook, setAnimations, setSleep, SLEEP_CHOICES,
+  swipe, takeScreenshot, tap, type Tweaks, typeText, untypeable,
 } from "./core/extras.ts";
+import { type BackupPlan, makeBackup, type OpenedBackup, openBackup, readBackupPlan, restoreBackup } from "./core/koreader.ts";
+import type { DeviceSnapshot } from "./core/types.ts";
+import { Confirm } from "./ui.tsx";
 import type { Shell } from "./core/types.ts";
 
 const ICON = { fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
@@ -23,12 +27,27 @@ export function healthLine(health: Health | null): string {
 
 type Sending = { index: number; total: number; name: string; progress: number } | null;
 
-export function BooksTab({ shell, health, onSent }: { shell: Shell; health: Health | null; onSent: () => void }) {
+function download(blob: Blob, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+export function BooksTab({ shell, health, snapshot, onSent }: { shell: Shell; health: Health | null; snapshot: DeviceSnapshot; onSent: () => void }) {
   const [books, setBooks] = useState<Book[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [sending, setSending] = useState<Sending>(null);
   const [results, setResults] = useState<SendResult[]>([]);
   const [over, setOver] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteNote, setDeleteNote] = useState<SendResult | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   async function refresh() {
@@ -44,6 +63,7 @@ export function BooksTab({ shell, health, onSent }: { shell: Shell; health: Heal
   async function send(files: File[]) {
     if (!files.length || sending) return;
     setResults([]);
+    setDeleteNote(null);
     const taken = (books ?? []).map((b) => b.name);
     let free = health?.freeMb ?? null;
     const done: SendResult[] = [];
@@ -60,6 +80,15 @@ export function BooksTab({ shell, health, onSent }: { shell: Shell; health: Heal
       setResults([...done]);
     }
     setSending(null);
+    await refresh();
+    onSent();
+  }
+
+  async function remove(name: string) {
+    setDeleting(null);
+    setResults([]);
+    const result = await deleteBook(shell, name);
+    setDeleteNote(result);
     await refresh();
     onSent();
   }
@@ -111,6 +140,11 @@ export function BooksTab({ shell, health, onSent }: { shell: Shell; health: Heal
 
       <section class="group">
         <div class="group-head"><h2>In the Books folder</h2>{books && <span class="count">{books.length}</span>}</div>
+        {deleteNote && (
+          <div class={`note ${deleteNote.ok ? "good" : "bad"}`} role="status">
+            {deleteNote.ok ? <>Deleted <b class="inline">{deleteNote.name}</b>.</> : <><b>{deleteNote.name} wasn't deleted</b>{deleteNote.detail}</>}
+          </div>
+        )}
         {failed ? (
           <div class="note bad"><b>Couldn't read the folder</b>{failed}</div>
         ) : books === null ? (
@@ -120,14 +154,164 @@ export function BooksTab({ shell, health, onSent }: { shell: Shell; health: Heal
         ) : (
           <ul class="rows">
             {books.map((b) => (
-              <li><div class="row plain book"><span class="name">{b.name}</span><span class="meta">{kb(b.bytes)}</span></div></li>
+              <li>
+                <div class="row plain book">
+                  <span class="name">{b.name}</span>
+                  <span class="meta">{kb(b.bytes)}</span>
+                  <span class="side"><button type="button" class="btn quiet small" onClick={() => setDeleting(b.name)} aria-label={`Delete ${b.name}`}>Delete</button></span>
+                </div>
+              </li>
             ))}
           </ul>
         )}
       </section>
+
+      <KoreaderBackup shell={shell} snapshot={snapshot} />
+
+      <Confirm open={deleting !== null} title="Delete this book?" confirmLabel="Delete" danger onConfirm={() => deleting && void remove(deleting)} onCancel={() => setDeleting(null)}>
+        <p><b>{deleting}</b> will be deleted from the e-reader. This can't be undone, so keep a copy on this computer if you may want it again.</p>
+      </Confirm>
     </>
   );
 }
+
+/* ------------------------------------------------------------------ */
+
+type BackupState =
+  | { status: "idle" }
+  | { status: "working"; verb: "Backing up" | "Restoring"; done: number; total: number }
+  | { status: "done"; ok: boolean; text: string };
+
+function KoreaderBackup({ shell, snapshot }: { shell: Shell; snapshot: DeviceSnapshot }) {
+  const koreaderIds = snapshot.packages.filter((p) => p.installed && p.id.startsWith("org.koreader.")).map((p) => p.id);
+  const [plan, setPlan] = useState<BackupPlan | null>(null);
+  const [state, setState] = useState<BackupState>({ status: "idle" });
+  const [pending, setPending] = useState<OpenedBackup | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const model = [snapshot.maker, snapshot.model].filter(Boolean).join(" ");
+
+  useEffect(() => { readBackupPlan(shell).then(setPlan, () => setPlan(null)); }, [shell]);
+  if (!koreaderIds.length && !plan?.found) return null;
+
+  async function backUp() {
+    try {
+      const fresh = await readBackupPlan(shell);
+      setPlan(fresh);
+      if (!fresh.files.length) return setState({ status: "done", ok: false, text: "KOReader has nothing to back up yet. Open a book in it first." });
+      setState({ status: "working", verb: "Backing up", done: 0, total: fresh.files.length });
+      const zip = await makeBackup(shell, fresh, model, (done, total) => setState({ status: "working", verb: "Backing up", done, total }));
+      download(zip, `KOReader backup ${snapshot.model || "e-reader"} ${today()}.zip`);
+      setState({
+        status: "done", ok: true,
+        text: `Saved ${plural(fresh.files.length, "file")} (${kb(zip.size)}) to this computer's downloads.` +
+          (fresh.skipped ? ` ${plural(fresh.skipped, "very large file")} left out.` : ""),
+      });
+    } catch (e) {
+      setState({ status: "done", ok: false, text: errorText(e) });
+    }
+  }
+
+  async function choose(file: File) {
+    try {
+      setPending(await openBackup(file));
+    } catch (e) {
+      setState({ status: "done", ok: false, text: errorText(e) });
+    }
+  }
+
+  async function restore(backup: OpenedBackup) {
+    setPending(null);
+    setState({ status: "working", verb: "Restoring", done: 0, total: backup.entries.length });
+    try {
+      const result = await restoreBackup(shell, backup, koreaderIds, (done, total) => setState({ status: "working", verb: "Restoring", done, total }));
+      setState(result.failed.length
+        ? { status: "done", ok: false, text: `${result.restored} restored, ${result.failed.length} couldn't be: ${result.failed.slice(0, 3).join(", ")}` }
+        : { status: "done", ok: true, text: `Restored ${plural(result.restored, "file")}. Open KOReader to carry on where you left off.` });
+      setPlan(await readBackupPlan(shell));
+    } catch (e) {
+      setState({ status: "done", ok: false, text: errorText(e) });
+    }
+  }
+
+  const working = state.status === "working";
+  const when = pending?.created ? new Date(pending.created).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" }) : "";
+  return (
+    <section class="group">
+      <div class="group-head"><h2>KOReader backup</h2>{plan && plan.files.length > 0 && <span class="count">{plural(plan.files.length, "file")}, {kb(plan.bytes)}</span>}</div>
+      <p class="hint">
+        Saves KOReader's settings, reading history, statistics, and every book's highlights, notes and reading position
+        as one zip file. Restore it after a factory reset or onto a new e-reader. Your books themselves aren't included.
+      </p>
+      {working ? (
+        <div aria-live="polite">
+          <b>{state.verb} {state.done} of {state.total}</b>
+          <progress max={state.total} value={state.done} />
+        </div>
+      ) : (
+        <div class="actions">
+          <button type="button" class="btn" onClick={backUp}>Back up KOReader</button>
+          <button type="button" class="btn quiet" onClick={() => input.current?.click()}>Restore a backup</button>
+        </div>
+      )}
+      {state.status === "done" && <div class={`note ${state.ok ? "good" : "bad"}`} role="status">{state.ok ? state.text : <><b>That didn't work</b>{state.text}</>}</div>}
+      <p class="small" style="margin-top:12px">
+        The backup can include logins KOReader has saved, for example for Wallabag or cloud storage. Keep the file private.
+      </p>
+      <input
+        ref={input} type="file" hidden accept=".zip,application/zip"
+        onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void choose(file); }}
+      />
+      <Confirm open={pending !== null} title="Restore this KOReader backup?" confirmLabel="Restore" onConfirm={() => pending && void restore(pending)} onCancel={() => setPending(null)}>
+        <p>
+          {plural(pending?.entries.length ?? 0, "file")}{pending?.model ? ` from ${pending.model}` : ""}{when ? `, saved ${when}` : ""}.
+        </p>
+        <p>KOReader will be closed first. Its current settings, and notes for the same books, are replaced by the ones in the backup.</p>
+      </Confirm>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+/** Shown under the device card when the e-reader's clock is off. */
+export function ClockNote({ shell, clock, onRecheck }: { shell: Shell; clock: Clock | null; onRecheck: () => Promise<void> }) {
+  const [opened, setOpened] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const problem = clockProblem(clock, -new Date().getTimezoneOffset());
+  if (!clock || !problem) return null;
+  const behind = clock.driftMs < 0;
+  // "India Standard Time" reads better than a database name like "Asia/Calcutta".
+  const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "long" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+  return (
+    <div class="note warn" role="status">
+      <b>
+        {problem.wrongTime
+          ? `The e-reader's clock is ${describeDrift(clock.driftMs)} ${behind ? "behind" : "ahead"}`
+          : "The e-reader is set to a different time zone"}
+      </b>
+      It shows {problem.shows}{clock.zone ? ` (${clock.zone.replace(/_/g, " ")} time)` : ""}.
+      {problem.wrongTime && " Secure websites refuse to open while the date is wrong, so browsing, app stores and KOReader's online catalogues fail."}
+      {clock.automatic && problem.wrongTime
+        ? " Connecting it to Wi-Fi usually corrects it, because automatic time is on. Or set it by hand:"
+        : " To fix it:"}
+      <ol class="fixsteps">
+        <li>Open <b>Date &amp; time</b> on the e-reader{clock.automatic ? " and turn off the automatic options" : ""}.</li>
+        {problem.wrongTime && <li>Set the date and time.</li>}
+        {problem.wrongZone && <li>Choose your time zone{zone ? ` (${zone})` : ""}.</li>}
+      </ol>
+      <div class="actions">
+        <button type="button" class="btn small" onClick={async () => { await openDateSettings(shell); setOpened(true); }}>
+          {opened ? "Opened on the e-reader" : "Open Date & time on the e-reader"}
+        </button>
+        <button type="button" class="btn quiet small" disabled={checking} onClick={async () => { setChecking(true); await onRecheck(); setChecking(false); }}>
+          {checking ? "Checking…" : "Check again"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
 
@@ -271,5 +455,156 @@ export function ScreenshotDialog({ shell, open, onClose, name }: { shell: Shell;
         >Save picture</a>
       </div>
     </dialog>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** See the e-reader's screen, tap and swipe on it, press its buttons, and type from this keyboard. */
+export function ControlTab({ shell }: { shell: Shell }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [live, setLive] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [text, setText] = useState("");
+  const [enter, setEnter] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [asleep, setAsleep] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  const press = useRef<{ x: number; y: number; at: number } | null>(null);
+  const refreshSoon = useRef<() => void>(() => undefined);
+
+  async function capture() {
+    // A sleeping e-reader gives a black picture; say so instead.
+    const awake = await isAwake(shell);
+    setAsleep(!awake);
+    if (!awake) return;
+    const blob = await takeScreenshot(shell);
+    const next = URL.createObjectURL(blob);
+    setUrl((old) => { if (old) setTimeout(() => URL.revokeObjectURL(old), 1000); return next; });
+    setError(null);
+  }
+
+  useEffect(() => {
+    let stopped = false;
+    let wake = () => undefined as void;
+    refreshSoon.current = () => wake();
+    (async () => {
+      while (!stopped) {
+        if (!document.hidden) {
+          try {
+            await capture();
+          } catch (e) {
+            if (!stopped) setError(errorText(e));
+          }
+        }
+        if (!live) {
+          // Not live: wait until something asks for a fresh picture.
+          await new Promise<void>((resolve) => { wake = resolve; });
+        } else {
+          await Promise.race([sleep(document.hidden ? 1000 : 300), new Promise<void>((resolve) => { wake = resolve; })]);
+        }
+      }
+    })();
+    return () => { stopped = true; wake(); };
+  }, [shell, live]);
+
+  async function act(label: string, work: () => Promise<void>) {
+    try {
+      if (await ensureAwake(shell)) {
+        // The first touch only wakes the screen; carry it out on the screen that's now showing.
+        setAsleep(false);
+      }
+      await work();
+      setStatus({ ok: true, text: label });
+      // E-ink takes a moment to redraw before the next picture is worth taking.
+      setTimeout(() => refreshSoon.current(), 500);
+    } catch (e) {
+      setStatus({ ok: false, text: errorText(e) });
+    }
+  }
+
+  const toDevice = (e: PointerEvent) => {
+    const el = img.current!;
+    const rect = el.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) * el.naturalWidth) / rect.width,
+      y: ((e.clientY - rect.top) * el.naturalHeight) / rect.height,
+      cx: e.clientX, cy: e.clientY,
+    };
+  };
+
+  const bad = untypeable(text);
+  return (
+    <div class="remote">
+      <section class="group screen-side" style="margin-top:22px">
+        <div class="group-head">
+          <h2>Screen</h2>
+          <label class="inline-check"><input type="checkbox" checked={live} onChange={() => setLive(!live)} /> Keep updating</label>
+        </div>
+        <p class="hint">Click the picture to tap the e-reader there, or drag to swipe. The picture takes a second or two to catch up.</p>
+        <div class={`screen ${asleep ? "asleep" : ""}`} aria-busy={!url}>
+          {asleep && (
+            <div class="sleeping">
+              <b>The e-reader is asleep</b>
+              <span>Wake it to see its screen. Any button below also wakes it first.</span>
+              <button type="button" class="btn small" onClick={() => act("Woke the screen", () => pressKey(shell, "wake"))}>Wake screen</button>
+            </div>
+          )}
+          {error && !url && <div class="note bad"><b>No picture</b>{error}</div>}
+          {url ? (
+            <img
+              ref={img} src={url} alt="The e-reader's screen. Click to tap it." draggable={false}
+              onPointerDown={(e) => { const p = toDevice(e); press.current = { x: p.x, y: p.y, at: Date.now() }; (e.currentTarget as Element).setPointerCapture(e.pointerId); }}
+              onPointerUp={(e) => {
+                const start = press.current;
+                press.current = null;
+                if (!start || !img.current?.naturalWidth) return;
+                const end = toDevice(e);
+                const scale = img.current.getBoundingClientRect().width / img.current.naturalWidth;
+                const moved = Math.hypot((end.x - start.x) * scale, (end.y - start.y) * scale);
+                if (moved < 12) void act(`Tapped at ${Math.round(start.x)}, ${Math.round(start.y)}`, () => tap(shell, start.x, start.y));
+                else void act("Swiped", () => swipe(shell, start.x, start.y, end.x, end.y, Math.min(Math.max(Date.now() - start.at, 150), 1000)));
+              }}
+            />
+          ) : !error && <div class="spinner" />}
+        </div>
+        <div class="actions keys">
+          <button type="button" class="btn quiet small" onClick={() => act("Pressed Back", () => pressKey(shell, "back"))}>Back</button>
+          <button type="button" class="btn quiet small" onClick={() => act("Pressed Home", () => pressKey(shell, "home"))}>Home</button>
+          <button type="button" class="btn quiet small" onClick={() => act("Woke the screen", () => pressKey(shell, "wake"))}>Wake screen</button>
+          {!live && <button type="button" class="btn quiet small" onClick={() => refreshSoon.current()}>Refresh picture</button>}
+        </div>
+      </section>
+
+      <section class="group type-side">
+        <div class="group-head"><h2>Type on the e-reader</h2></div>
+        <p class="hint">Tap a text box on the e-reader first, here or on the e-reader itself. Then type here and send it: handy for Wi-Fi passwords and web addresses.</p>
+        <textarea
+          class="field" rows={3} value={text} spellcheck={false} autocomplete="off"
+          aria-label="Text to type on the e-reader" placeholder="Text to send"
+          onInput={(e) => setText(e.currentTarget.value)}
+          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) (e.currentTarget.form ?? e.currentTarget.parentElement)?.querySelector<HTMLButtonElement>(".send")?.click(); }}
+        />
+        {bad.length > 0 && <p class="small warn-text">The e-reader can't be sent {bad.slice(0, 5).map((c) => `“${c}”`).join(" ")} this way. Only plain keyboard characters work.</p>}
+        <label class="inline-check"><input type="checkbox" checked={enter} onChange={() => setEnter(!enter)} /> Press Enter afterwards</label>
+        <div class="actions">
+          <button
+            type="button" class="btn send" disabled={!text || bad.length > 0 || typing}
+            onClick={async () => {
+              setTyping(true);
+              await act(`Typed ${plural(text.length, "character")}`, () => typeText(shell, text, enter));
+              setTyping(false);
+              setText("");
+            }}
+          >{typing ? "Typing…" : "Type it"}</button>
+          <button type="button" class="btn quiet" onClick={() => act("Deleted a character", () => pressKey(shell, "delete"))}>Backspace</button>
+        </div>
+      </section>
+
+      {status && <div class={`note ${status.ok ? "" : "bad"} remote-status`} role="status">{status.ok ? status.text : <><b>That didn't work</b>{status.text}</>}</div>}
+    </div>
   );
 }

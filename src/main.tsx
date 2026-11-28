@@ -1,23 +1,24 @@
 import { render } from "preact";
-import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { classify, packagesFor } from "./core/classify.ts";
 import { applyAll, describeAbi, installApk, readDevice, readMemory } from "./core/engine.ts";
-import { type Health, makeSavedList, matchSavedList, parseSavedList, readHealth } from "./core/extras.ts";
+import { type Clock, type Health, makeSavedList, matchSavedList, parseSavedList, readClock, readHealth } from "./core/extras.ts";
 import { fileHint, recommendedFor } from "./core/recommended.ts";
 import type { ActionResult, AppRow, Classified, DeviceSnapshot, Shell } from "./core/types.ts";
-import { BooksTab, CameraIcon, healthLine, ScreenshotDialog, SettingsTab } from "./extras.tsx";
+import { BooksTab, CameraIcon, ClockNote, ControlTab, healthLine, ScreenshotDialog, SettingsTab } from "./extras.tsx";
+import { Confirm } from "./ui.tsx";
 import { Guide, UsbDebuggingSteps } from "./guide.tsx";
 import { demoShell } from "./transport/demo.ts";
 import { ConnectError, connectUsb, usbSupported, type UsbShell } from "./transport/webusb.ts";
 
 type Action = "hide" | "restore";
-type Tab = "clean" | "apps" | "books" | "settings";
+type Tab = "clean" | "apps" | "books" | "settings" | "control";
 const TABS: { id: Tab; label: string }[] = [
   { id: "clean", label: "Clean up" },
   { id: "apps", label: "Add apps" },
   { id: "books", label: "Books" },
   { id: "settings", label: "Settings" },
+  { id: "control", label: "Control" },
 ];
 type Phase =
   | { name: "start" }
@@ -88,31 +89,6 @@ function PickRow({ row, checked, onToggle, showId }: { row: AppRow; checked: boo
         {showId && <span class="id">{row.members ? row.members.join(" · ") : row.id}</span>}
       </label>
     </li>
-  );
-}
-
-function Confirm(props: {
-  open: boolean; title: string; confirmLabel: string; danger?: boolean;
-  onConfirm: () => void; onCancel: () => void; children: ComponentChildren;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (props.open && !dialog.open) dialog.showModal();
-    if (!props.open && dialog.open) dialog.close();
-  }, [props.open]);
-  return (
-    <dialog ref={ref} onClose={props.onCancel} aria-labelledby="confirm-title">
-      <div class="body">
-        <h2 id="confirm-title">{props.title}</h2>
-        <div style="margin-top:12px">{props.children}</div>
-      </div>
-      <div class="foot">
-        <button type="button" class="btn quiet" onClick={props.onCancel}>Cancel</button>
-        <button type="button" class={`btn ${props.danger ? "danger" : ""}`} onClick={props.onConfirm}>{props.confirmLabel}</button>
-      </div>
-    </dialog>
   );
 }
 
@@ -218,6 +194,7 @@ function App() {
   const [rebooted, setRebooted] = useState(false);
   const [tab, setTab] = useState<Tab>("clean");
   const [health, setHealth] = useState<Health | null>(null);
+  const [clock, setClock] = useState<Clock | null>(null);
   const [shotOpen, setShotOpen] = useState(false);
   const listInput = useRef<HTMLInputElement>(null);
   const [installing, setInstalling] = useState<InstallState>({ status: "idle" });
@@ -231,6 +208,11 @@ function App() {
     const wanted = TABS.find((t) => t.id === query.get("demo"));
     if (query.has("demo")) void connect("demo").then(() => wanted && setTab(wanted.id));
   }, []);
+
+  // On a phone the tabs scroll sideways; keep the chosen one in sight.
+  useEffect(() => {
+    document.querySelector(".maintabs [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab, phase.name]);
 
   const lists: Classified | null = useMemo(() => (snapshot ? classify(snapshot) : null), [snapshot]);
   const pickable = lists ? [...lists.remove, ...lists.optional, ...(advanced ? lists.unknown : [])] : [];
@@ -252,6 +234,7 @@ function App() {
     setRebooted(false);
     setTab("clean");
     setHealth(null);
+    setClock(null);
     setShotOpen(false);
     setInstalling({ status: "idle" });
     setNotice(null);
@@ -267,7 +250,7 @@ function App() {
       setSnapshot(snap);
       if (!keepSelection) setSelected(new Set(classify(snap).remove.map((row) => row.id)));
       setPhase({ name: "review" });
-      void refreshHealth(active);
+      void refreshHealth(active).then(() => refreshClock(active));
       // Memory figures take a while on slow e-readers, so they arrive after the list is on screen.
       const memoryKb = await readMemory(active, snap);
       if (shellRef.current === active && Object.keys(memoryKb).length) {
@@ -281,6 +264,11 @@ function App() {
   async function refreshHealth(active: Shell) {
     const next = await readHealth(active);
     if (shellRef.current === active) setHealth(next);
+  }
+
+  async function refreshClock(active: Shell) {
+    const next = await readClock(active);
+    if (shellRef.current === active) setClock(next);
   }
 
   function saveList() {
@@ -521,6 +509,7 @@ function App() {
               </div>
               <button type="button" class="btn quiet small" onClick={() => setShotOpen(true)}><CameraIcon /> Screenshot</button>
             </section>
+            {shell && <ClockNote shell={shell} clock={clock} onRecheck={() => refreshClock(shell)} />}
             {lists.profile ? (
               <div class="note good"><b>The suggestions below were checked on a real {lists.profile.name}</b>{lists.profile.credit ?? ""}</div>
             ) : (
@@ -531,9 +520,11 @@ function App() {
             </div>
 
             {tab === "books" && shell ? (
-              <BooksTab shell={shell} health={health} onSent={() => shell && void refreshHealth(shell)} />
+              <BooksTab shell={shell} health={health} snapshot={snapshot} onSent={() => shell && void refreshHealth(shell)} />
             ) : tab === "settings" && shell ? (
               <SettingsTab shell={shell} />
+            ) : tab === "control" && shell ? (
+              <ControlTab shell={shell} />
             ) : tab === "apps" ? (
               <AddApps
                 snapshot={snapshot}
