@@ -71,7 +71,8 @@ const demoPicture = (dark: boolean, line: string) => `<svg xmlns="http://www.w3.
 export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
   const APPS = [...BASE_APPS];
   const hidden = new Set<string>();
-  const settings: Record<string, string> = { screen_off_timeout: "1800000", enable_standby_random: "1" };
+  const settings: Record<string, string> = { screen_off_timeout: "1800000", enable_standby_random: "1", fullscreen_flush: "20" };
+  let a2Mode = 2;
   // When each sleep-screen file was last written, as Boyue's /data/misc files would show.
   const screenStamps = [0, 0, 0];
   const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101]]);
@@ -167,6 +168,15 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
         ].join("\n");
       }
       if (command.startsWith("date +%s; stat ")) return [Math.floor(Date.now() / 1000), ...screenStamps].join("\n");
+      // Boyue's refresh controls: A2 on for everything, like the X6 this demo is based on.
+      if (command.includes("@@cleanslate:brand")) {
+        return ["@@cleanslate:brand", "boyue-likebook", "@@cleanslate:current", String(a2Mode), "@@cleanslate:global", String(a2Mode),
+          "@@cleanslate:pages", settings.fullscreen_flush ?? "null"].join("\n");
+      }
+      if (command.startsWith("cmd statusbar expand-settings")) {
+        a2Mode = a2Mode === 2 ? -1 : 2;
+        return "pressed";
+      }
       const wallpaper = command.match(/SET_WALLPAPER --ei flagBitmap (\d) --es filePath '(.+)'/);
       if (wallpaper) {
         const flag = Number(wallpaper[1]);

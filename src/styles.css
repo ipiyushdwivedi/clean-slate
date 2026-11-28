@@ -299,3 +299,32 @@ footer.foot { color: var(--faint); font-size: 13.5px; margin-top: 56px; padding:
   .stage ol, .stage-why { margin-left: 0; }
 }
 .sleep-shuffle { margin-top: 18px; }
+
+/* Screen refresh */
+h3.sub { margin: 26px 0 8px; font-size: 18px; }
+.plainlist { margin: 0 0 6px; padding-left: 20px; color: var(--soft); line-height: 1.55; max-width: 68ch; }
+.plainlist li { margin: 4px 0; }
+.plainlist b { color: var(--ink); font-weight: 600; }
+.sim { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; margin: 8px 0 4px; }
+.sim-panel { width: 264px; }
+.sim-screen { position: relative; padding: 14px 14px 18px; background: #3a3833; border-radius: 16px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06); }
+.sim-screen canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; background: #fff; border-radius: 3px; }
+.sim-flash { position: absolute; inset: 14px 14px 18px; display: grid; place-items: center; background: rgb(255 255 255 / 0.85); font-weight: 600; color: #1d1d1d; border-radius: 3px; }
+.sim-meter { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; margin-top: 10px; font-size: 13.5px; font-weight: 600; }
+.sim-meter meter { width: 100%; height: 10px; }
+.sim-meter .small { grid-column: 1 / -1; font-weight: 400; color: var(--faint); }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--fill); border-radius: 11px; }
+.seg button { font: inherit; font-size: 14.5px; font-weight: 600; padding: 7px 12px; border: 0; border-radius: 8px; background: none; color: var(--soft); cursor: pointer; }
+.seg button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.12); }
+.seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.sim-facts { margin: 14px 0 14px; display: grid; gap: 8px; }
+.sim-facts div { display: grid; grid-template-columns: 7.5em minmax(0, 1fr); gap: 10px; font-size: 14.5px; line-height: 1.45; }
+.sim-facts dt { color: var(--faint); }
+.sim-facts dd { margin: 0; }
+.sim-side .small { color: var(--faint); margin-top: 12px; max-width: 52ch; }
+@media (max-width: 640px) {
+  .sim { grid-template-columns: 1fr; gap: 18px; }
+  .sim-panel { width: min(280px, 100%); justify-self: center; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .sim-facts div { grid-template-columns: 6.5em minmax(0, 1fr); }
+}

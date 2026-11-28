@@ -221,7 +221,8 @@ export function Guide({ open, onClose }: { open: boolean; onClose: () => void })
             </li>
             <li>
               <b>Settings</b> switches off Android's animations, which e-ink screens show as flicker and smears, and
-              sets how long the screen stays on without a touch. On Boyue e-readers it also sets the pictures shown while
+              sets how long the screen stays on without a touch. It explains the screen's refresh modes (full, partial,
+              Regal and A2) with a page you can try them on. On Boyue e-readers it also switches A2, clears ghosting, and sets the pictures shown while
               asleep, when switched off and when the battery is empty, from any picture on your computer.
             </li>
             <li><b>Screenshot</b>, next to your e-reader's name, shows what its screen shows right now and lets you save it.</li>

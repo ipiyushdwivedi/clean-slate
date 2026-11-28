@@ -522,7 +522,7 @@ function App() {
             {tab === "books" && shell ? (
               <BooksTab shell={shell} health={health} snapshot={snapshot} onSent={() => shell && void refreshHealth(shell)} />
             ) : tab === "settings" && shell ? (
-              <SettingsTab shell={shell} />
+              <SettingsTab shell={shell} model={snapshot?.model || "e-reader"} />
             ) : tab === "control" && shell ? (
               <ControlTab shell={shell} />
             ) : tab === "apps" ? (

@@ -6,6 +6,7 @@ import {
 } from "./core/extras.ts";
 import { type BackupPlan, makeBackup, type OpenedBackup, openBackup, readBackupPlan, restoreBackup } from "./core/koreader.ts";
 import type { DeviceSnapshot } from "./core/types.ts";
+import { RefreshSection } from "./refresh.tsx";
 import { SleepScreens } from "./screens.tsx";
 import { Confirm } from "./ui.tsx";
 import type { Shell } from "./core/types.ts";
@@ -316,7 +317,7 @@ export function ClockNote({ shell, clock, onRecheck }: { shell: Shell; clock: Cl
 
 /* ------------------------------------------------------------------ */
 
-export function SettingsTab({ shell }: { shell: Shell }) {
+export function SettingsTab({ shell, model }: { shell: Shell; model: string }) {
   const [tweaks, setTweaks] = useState<Tweaks | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
@@ -391,6 +392,7 @@ export function SettingsTab({ shell }: { shell: Shell }) {
       )}
       {status && <div class={`note ${status.ok ? "good" : "bad"}`} role="status">{status.ok ? status.text : <><b>That didn't work</b>{status.text}</>}</div>}
     </section>
+    <RefreshSection shell={shell} model={model} />
     <SleepScreens shell={shell} />
     </>
   );
