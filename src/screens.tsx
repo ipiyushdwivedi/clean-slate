@@ -3,6 +3,7 @@ import {
   previewPath, readScreens, restoreScreens, type ScreenKey, SCREENS, type ScreensState, setScreenPicture, setShuffle,
 } from "./core/screens.ts";
 import type { Shell } from "./core/types.ts";
+import { IconShuffle } from "./art.tsx";
 import { type Fit, pictureUrl, preparePicture } from "./picture.ts";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -63,8 +64,9 @@ export function SleepScreens({ shell }: { shell: Shell }) {
     setStatus(null);
     try {
       const result = await job();
-      if (result) setStatus(result);
+      // Update the previews first, so the message and the pictures agree when it appears.
       await refresh();
+      if (result) setStatus(result);
     } catch (e) {
       setStatus({ ok: false, text: errorText(e) });
     } finally {
@@ -159,7 +161,7 @@ export function SleepScreens({ shell }: { shell: Shell }) {
       <ul class="rows settings sleep-shuffle">
         <li>
           <div class="row plain">
-            <span class="name" id="shuffle-label">Shuffle</span>
+            <span class="name" id="shuffle-label"><span class="ri"><IconShuffle /></span>Shuffle</span>
             <span class="side">
               <button
                 type="button" role="switch" class="switch" aria-labelledby="shuffle-label" aria-checked={state.shuffle} disabled={busy}

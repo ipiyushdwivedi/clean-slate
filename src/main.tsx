@@ -8,7 +8,7 @@ import type { ActionResult, AppRow, Classified, DeviceSnapshot, Shell } from "./
 import { BooksTab, ClockNote, ControlTab, ScreenshotDialog, SettingsTab } from "./extras.tsx";
 import { Confirm } from "./ui.tsx";
 import { Guide } from "./guide.tsx";
-import { Glyph, IconAdd, IconBook, IconCamera, IconPointer, IconSliders, IconSweep, IconUnplug } from "./art.tsx";
+import { ArtApkDrop, ArtChip, Glyph, IconAdd, IconBook, IconCamera, IconDice, IconHome, IconPointer, IconSliders, IconSweep, IconTools, IconUnplug } from "./art.tsx";
 import { Landing } from "./landing.tsx";
 import { demoShell } from "./transport/demo.ts";
 import { ConnectError, connectUsb, usbSupported, type UsbShell } from "./transport/webusb.ts";
@@ -36,6 +36,14 @@ type InstallState =
   | { status: "done"; name: string; result: ActionResult };
 
 const mb = (kb: number) => Math.round(kb / 1024);
+/** Each group of recommended apps gets an icon and a colour. */
+const CATEGORY_LOOK: Record<string, { icon: () => preact.JSX.Element; tone: "ink" | "accent" | "sage" | "butter" | "sky" | "plum" }> = {
+  Reading: { icon: IconBook, tone: "sage" },
+  "Games and puzzles": { icon: IconDice, tone: "butter" },
+  "Home screen": { icon: IconHome, tone: "plum" },
+  "Getting more apps": { icon: IconAdd, tone: "sky" },
+  Tools: { icon: IconTools, tone: "ink" },
+};
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function ReaderIcon() {
@@ -107,12 +115,15 @@ function AddApps(props: {
     <>
       {abi.abi && (
         <section class="need" aria-label="Which download to choose">
+          <div class="need-art"><ArtChip label={abi.abi === "armeabi-v7a" ? "32-bit" : abi.abi === "arm64-v8a" ? "64-bit" : abi.abi} /></div>
+          <div>
           <h2>This e-reader needs {abi.plain} files <code>{abi.abi}</code></h2>
           <p>
             Many apps offer a separate download for each processor type, and the first one on the page is usually for
             newer 64-bit devices. Pick the file with <code>{abi.abi}</code> or <code>universal</code> in its name.
             {abi.abi === "armeabi-v7a" && <> Files marked <code>arm64</code> will not install on this e-reader.</>}
           </p>
+          </div>
         </section>
       )}
 
@@ -136,8 +147,12 @@ function AddApps(props: {
             </div>
           ) : (
             <>
-              <button type="button" class="btn" onClick={props.onPick}>Choose an .apk file</button>
-              <span class="small">or drop one here</span>
+              <span class="drop-art"><ArtApkDrop /></span>
+              <span class="drop-text">
+                <b>Drop an app file here</b>
+                <span class="small">An <code>.apk</code> you downloaded to this computer</span>
+              </span>
+              <button type="button" class="btn" onClick={props.onPick}>Choose a file</button>
             </>
           )}
         </div>
@@ -152,29 +167,32 @@ function AddApps(props: {
         </p>
       </section>
 
-      {categories.map((category) => (
-        <section class="group">
-          <div class="group-head"><h2>{category}</h2></div>
-          <ul class="rows">
-            {rows.filter((r) => r.category === category).map((app) => (
-              <li>
-                <div class="row plain">
-                  <span class="name">{app.name}{app.installed && <span class="chip live">Installed</span>}</span>
-                  <span class="side">
-                    <a class="btn quiet small" href={app.url} target="_blank" rel="noopener noreferrer">Get it from {app.source} <ExternalIcon /></a>
-                  </span>
-                  <span class="about">{app.why}</span>
+      {categories.map((category) => {
+        const look = CATEGORY_LOOK[category] ?? CATEGORY_LOOK.Tools;
+        return (
+          <section class="group">
+            <div class="group-head"><span class={`cat-ico t-${look.tone}`}><look.icon /></span><h2>{category}</h2></div>
+            <ul class="apptiles">
+              {rows.filter((r) => r.category === category).map((app) => (
+                <li class={app.installed ? "has" : ""}>
+                  <div class="apptile-top">
+                    <Glyph name={app.name} tone={look.tone} />
+                    <span class="name">{app.name}</span>
+                    {app.installed && <span class="chip live">Installed</span>}
+                  </div>
+                  <p class="about">{app.why}</p>
                   {!app.installed && (() => {
                     const hint = fileHint(app, abi.all);
-                    if (hint === null) return <span class="pick none">No download for this e-reader's processor ({abi.abi}).</span>;
-                    return hint ? <span class="pick"><b>Choose:</b> {hint}</span> : null;
+                    if (hint === null) return <p class="pick none">No download for this e-reader's processor ({abi.abi}).</p>;
+                    return hint ? <p class="pick"><b>Choose:</b> {hint}</p> : null;
                   })()}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                  <a class="btn quiet small getit" href={app.url} target="_blank" rel="noopener noreferrer">Get it from {app.source} <ExternalIcon /></a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
       <p class="small" style="margin-top:18px">
         These are suggestions, not endorsements, and they are all free and open source. Clean Slate doesn't download
         anything itself: the links open each app's own page. Some may need a newer Android than older e-readers have.
@@ -214,7 +232,12 @@ function App() {
 
   // On a phone the tabs scroll sideways; keep the chosen one in sight.
   useEffect(() => {
-    document.querySelector(".maintabs [aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // On phones the tool menu scrolls sideways: bring the chosen tool into view without moving the page.
+    const nav = document.querySelector<HTMLElement>(".railnav");
+    const chosen = nav?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (nav && chosen && nav.scrollWidth > nav.clientWidth) {
+      nav.scrollTo({ left: chosen.offsetLeft - (nav.clientWidth - chosen.offsetWidth) / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }
   }, [tab, phase.name]);
 
   const lists: Classified | null = useMemo(() => (snapshot ? classify(snapshot) : null), [snapshot]);
@@ -297,7 +320,7 @@ function App() {
       ].filter(Boolean).join(", ");
       setNotice(
         (match.rows.length
-          ? `Ticked ${plural(match.rows.length, "app")} from ${saved.model ? `the list saved on ${saved.model}` : "your saved list"}. Check them, then press Remove.`
+          ? `Ticked ${plural(match.rows.length, "app")} from ${saved.model ? `the list saved on ${saved.model}` : "your saved list"}. Check ${match.rows.length === 1 ? "it" : "them"}, then press Remove.`
           : "Nothing in that list is left to hide on this e-reader.") + (extra ? ` (${extra}.)` : ""),
       );
     } catch (e) {

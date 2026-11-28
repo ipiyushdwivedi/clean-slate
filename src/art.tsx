@@ -258,3 +258,64 @@ export function StepAllow() {
     </svg>
   );
 }
+
+/* ------------------------------------------------------------------ */
+/* More icons and pieces for the tabs                                  */
+
+export const IconDice = () => <Icon><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="9" cy="9" r="1.1" /><circle cx="15" cy="15" r="1.1" /><circle cx="15" cy="9" r="1.1" /><circle cx="9" cy="15" r="1.1" /></Icon>;
+export const IconHome = () => <Icon><path d="M4 11l8-6.5 8 6.5" /><path d="M6 9.5V19a1 1 0 0 0 1 1h3.5v-5h3v5H17a1 1 0 0 0 1-1V9.5" /></Icon>;
+export const IconBack = () => <Icon><path d="M10 6l-6 6 6 6" /><path d="M4 12h16" /></Icon>;
+export const IconSun = () => <Icon><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></Icon>;
+export const IconKeyboard = () => <Icon><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 10h.01M10 10h.01M13 10h.01M16 10h.01M7.5 14h9" /></Icon>;
+export const IconShuffle = () => <Icon><path d="M4 7h3.5a4 4 0 0 1 3.3 1.7l2.4 3.6a4 4 0 0 0 3.3 1.7H20" /><path d="M4 17h3.5a4 4 0 0 0 3.3-1.7l.4-.6M14.4 9.2l.4-.5A4 4 0 0 1 18 7h2" /><path d="M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5" /></Icon>;
+export const IconTools = () => <Icon><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16l2 2 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2-2z" /></Icon>;
+export const IconMotion = () => <Icon><path d="M4 12h3M5 8h4M5 16h4" /><rect x="11" y="6" width="9" height="12" rx="2" /></Icon>;
+
+/** A made-up cover for a book file: its title on a coloured board, with the format as a sticker. */
+export function BookCover({ name }: { name: string }) {
+  const dot = name.lastIndexOf(".");
+  const title = (dot > 0 ? name.slice(0, dot) : name).replace(/[_]+/g, " ").trim();
+  const format = dot > 0 ? name.slice(dot + 1).toUpperCase() : "FILE";
+  const tones = ["accent", "sage", "butter", "sky", "plum", "ink"];
+  const tone = tones[[...title].reduce((n, c) => n + c.charCodeAt(0), 0) % tones.length];
+  return (
+    <span class={`cover t-${tone}`} aria-hidden="true">
+      <span class="cover-title">{title}</span>
+      <span class="cover-rule" />
+      <span class="cover-format">{format}</span>
+    </span>
+  );
+}
+
+export function ArtChip({ label }: { label: string }) {
+  return (
+    <svg class="art" viewBox="0 0 120 120" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <g>
+          <path class="k" d={`M${34 + i * 17} 14v12M${34 + i * 17} 94v12M14 ${34 + i * 17}h12M94 ${34 + i * 17}h12`} />
+        </g>
+      ))}
+      <rect class="ink" x="26" y="26" width="68" height="68" rx="12" />
+      <rect class="a" x="36" y="36" width="48" height="48" rx="7" />
+      <text class="chip-label" x="60" y="65" text-anchor="middle">{label}</text>
+    </svg>
+  );
+}
+
+export function ArtApkDrop() {
+  return (
+    <svg class="art" viewBox="0 0 160 120" aria-hidden="true">
+      <g transform="translate(78 30)">
+        <rect class="p k" x="0" y="0" width="64" height="84" rx="8" />
+        <rect class="screen-fill" x="6" y="6" width="52" height="64" rx="2" />
+      </g>
+      <g class="drop d1">
+        <path class="y k" d="M18 18h30l10 10v40H18z" />
+        <path class="k" d="M48 18v10h10" />
+        <text class="lbl strong" x="38" y="56" text-anchor="middle">.apk</text>
+      </g>
+      <path class="k dash" d="M60 62c10 8 14 8 22 6" />
+    </svg>
+  );
+}
+export const IconImage = () => <Icon><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M20.5 16l-5-5-8.5 8.5" /></Icon>;

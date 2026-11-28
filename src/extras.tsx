@@ -8,6 +8,7 @@ import { type BackupPlan, makeBackup, type OpenedBackup, openBackup, readBackupP
 import type { DeviceSnapshot } from "./core/types.ts";
 import { RefreshSection } from "./refresh.tsx";
 import { SleepScreens } from "./screens.tsx";
+import { ArtBackup, ArtBooks, BookCover, IconBack, IconHome, IconKeyboard, IconMoon, IconMotion, IconRefresh, IconSun } from "./art.tsx";
 import { Confirm } from "./ui.tsx";
 import type { Shell } from "./core/types.ts";
 
@@ -122,8 +123,12 @@ export function BooksTab({ shell, health, snapshot, onSent }: { shell: Shell; he
             </div>
           ) : (
             <>
+              <span class="drop-art"><ArtBooks /></span>
+              <span class="drop-text">
+                <b>Drop books here</b>
+                <span class="small">EPUB, PDF, MOBI, comics and more, several at once</span>
+              </span>
               <button type="button" class="btn" onClick={() => input.current?.click()}>Choose books</button>
-              <span class="small">or drop them here, several at once if you like</span>
             </>
           )}
         </div>
@@ -154,14 +159,15 @@ export function BooksTab({ shell, health, snapshot, onSent }: { shell: Shell; he
         ) : books.length === 0 ? (
           <p class="hint">Empty so far. Books you send show up here.</p>
         ) : (
-          <ul class="rows">
+          <ul class="shelf">
             {books.map((b) => (
               <li>
-                <div class="row plain book">
-                  <span class="name">{b.name}</span>
+                <BookCover name={b.name} />
+                <span class="shelf-name" title={b.name}>{b.name}</span>
+                <span class="shelf-foot">
                   <span class="meta">{kb(b.bytes)}</span>
-                  <span class="side"><button type="button" class="btn quiet small" onClick={() => setDeleting(b.name)} aria-label={`Delete ${b.name}`}>Delete</button></span>
-                </div>
+                  <button type="button" class="linkbtn danger-link" onClick={() => setDeleting(b.name)} aria-label={`Delete ${b.name}`}>Delete</button>
+                </span>
               </li>
             ))}
           </ul>
@@ -240,6 +246,9 @@ function KoreaderBackup({ shell, snapshot }: { shell: Shell; snapshot: DeviceSna
   return (
     <section class="group">
       <div class="group-head"><h2>KOReader backup</h2>{plan && plan.files.length > 0 && <span class="count">{plural(plan.files.length, "file")}, {kb(plan.bytes)}</span>}</div>
+      <div class="backup-card">
+      <span class="backup-art"><ArtBackup /></span>
+      <div>
       <p class="hint">
         Saves KOReader's settings, reading history, statistics, and every book's highlights, notes and reading position
         as one zip file. Restore it after a factory reset or onto a new e-reader. Your books themselves aren't included.
@@ -259,6 +268,8 @@ function KoreaderBackup({ shell, snapshot }: { shell: Shell; snapshot: DeviceSna
       <p class="small" style="margin-top:12px">
         The backup can include logins KOReader has saved, for example for Wallabag or cloud storage. Keep the file private.
       </p>
+      </div>
+      </div>
       <input
         ref={input} type="file" hidden accept=".zip,application/zip"
         onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void choose(file); }}
@@ -357,7 +368,7 @@ export function SettingsTab({ shell, model }: { shell: Shell; model: string }) {
         <ul class="rows settings">
           <li>
             <div class="row plain">
-              <span class="name" id="anim-label">Animations</span>
+              <span class="name" id="anim-label"><span class="ri"><IconMotion /></span>Animations</span>
               <span class="side">
                 <button
                   type="button" role="switch" class="switch" aria-labelledby="anim-label" aria-checked={!tweaks.animationsOff} disabled={busy}
@@ -372,7 +383,7 @@ export function SettingsTab({ shell, model }: { shell: Shell; model: string }) {
           </li>
           <li>
             <div class="row plain">
-              <label class="name" for="sleep">Screen sleep</label>
+              <label class="name" for="sleep"><span class="ri"><IconMoon /></span>Screen sleep</label>
               <span class="side">
                 <select
                   id="sleep" class="select" disabled={busy} value={String(tweaks.sleepMs ?? "")}
@@ -555,6 +566,7 @@ export function ControlTab({ shell }: { shell: Shell }) {
         </div>
         <p class="hint">Click the picture to tap the e-reader there, or drag to swipe. The picture takes a second or two to catch up.</p>
         <div class={`screen ${asleep ? "asleep" : ""}`} aria-busy={!url}>
+          <span class="screen-chin" aria-hidden="true" />
           {asleep && (
             <div class="sleeping">
               <b>The e-reader is asleep</b>
@@ -581,15 +593,15 @@ export function ControlTab({ shell }: { shell: Shell }) {
           ) : !error && <div class="spinner" />}
         </div>
         <div class="actions keys">
-          <button type="button" class="btn quiet small" onClick={() => act("Pressed Back", () => pressKey(shell, "back"))}>Back</button>
-          <button type="button" class="btn quiet small" onClick={() => act("Pressed Home", () => pressKey(shell, "home"))}>Home</button>
-          <button type="button" class="btn quiet small" onClick={() => act("Woke the screen", () => pressKey(shell, "wake"))}>Wake screen</button>
-          {!live && <button type="button" class="btn quiet small" onClick={() => refreshSoon.current()}>Refresh picture</button>}
+          <button type="button" class="keycap" onClick={() => act("Pressed Back", () => pressKey(shell, "back"))}><IconBack /><span>Back</span></button>
+          <button type="button" class="keycap" onClick={() => act("Pressed Home", () => pressKey(shell, "home"))}><IconHome /><span>Home</span></button>
+          <button type="button" class="keycap" onClick={() => act("Woke the screen", () => pressKey(shell, "wake"))}><IconSun /><span>Wake</span></button>
+          {!live && <button type="button" class="keycap" onClick={() => refreshSoon.current()}><IconRefresh /><span>Refresh</span></button>}
         </div>
       </section>
 
       <section class="group type-side">
-        <div class="group-head"><h2>Type on the e-reader</h2></div>
+        <div class="group-head"><span class="cat-ico t-sky"><IconKeyboard /></span><h2>Type on the e-reader</h2></div>
         <p class="hint">Tap a text box on the e-reader first, here or on the e-reader itself. Then type here and send it: handy for Wi-Fi passwords and web addresses.</p>
         <textarea
           class="field" rows={3} value={text} spellcheck={false} autocomplete="off"

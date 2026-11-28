@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ensureAwake } from "./core/extras.ts";
+import { IconBook, IconBrowser, IconImage, IconRefresh, IconSweep } from "./art.tsx";
 import { fullRefresh, PAGE_CHOICES, readRefresh, type RefreshState, setA2, setPagesPerFull } from "./core/refresh.ts";
 import type { Shell } from "./core/types.ts";
 
@@ -261,8 +262,9 @@ function BoyueControls({ shell, model }: { shell: Shell; model: string }) {
     setBusy(true);
     setStatus(null);
     try {
-      setStatus(await job());
+      const result = await job();
       setState(await readRefresh(shell));
+      setStatus(result);
     } catch (e) {
       setStatus({ ok: false, text: errorText(e) });
     } finally {
@@ -279,7 +281,7 @@ function BoyueControls({ shell, model }: { shell: Shell; model: string }) {
       <ul class="rows settings">
         <li>
           <div class="row plain">
-            <span class="name" id="a2-label">A2 everywhere</span>
+            <span class="name" id="a2-label"><span class="ri"><IconRefresh /></span>A2 everywhere</span>
             <span class="side">
               <button
                 type="button" role="switch" class="switch" aria-labelledby="a2-label" aria-checked={state.a2} disabled={busy}
@@ -296,7 +298,7 @@ function BoyueControls({ shell, model }: { shell: Shell; model: string }) {
         </li>
         <li>
           <div class="row plain">
-            <label class="name" for="pages-full">Full refresh in Boyue's reader</label>
+            <label class="name" for="pages-full"><span class="ri"><IconBook /></span>Full refresh in Boyue's reader</label>
             <span class="side">
               <select
                 id="pages-full" class="select" disabled={busy} value={String(pages ?? "")}
@@ -320,7 +322,7 @@ function BoyueControls({ shell, model }: { shell: Shell; model: string }) {
         </li>
         <li>
           <div class="row plain">
-            <span class="name">Clear ghosting</span>
+            <span class="name"><span class="ri"><IconSweep /></span>Clear ghosting</span>
             <span class="side">
               <button type="button" class="btn small quiet" disabled={busy} onClick={() => work(async () => {
                 await fullRefresh(shell);
@@ -350,19 +352,25 @@ export function RefreshSection({ shell, model }: { shell: Shell; model: string }
       <Simulator />
 
       <h3 class="sub">Which mode to use</h3>
-      <ul class="plainlist">
-        <li><b>Reading a novel:</b> the normal partial or Regal mode, with a full refresh every 5 to 10 pages.</li>
-        <li><b>Comics, covers and pictures:</b> a full refresh on every page, so the greys stay clean.</li>
-        <li><b>Web pages, scrolling, menus and typing:</b> A2. Switch back before you start reading.</li>
-        <li><b>Old text showing through:</b> do one full refresh. It costs a single flash.</li>
+      <ul class="usecases">
+        <li><span class="uc-ico t-sage"><IconBook /></span><b>Reading a novel</b><span class="uc-mode">Partial or Regal</span><small>with a full refresh every 5 to 10 pages</small></li>
+        <li><span class="uc-ico t-butter"><IconImage /></span><b>Comics and pictures</b><span class="uc-mode">Full refresh</span><small>on every page, so the greys stay clean</small></li>
+        <li><span class="uc-ico t-sky"><IconBrowser /></span><b>Web, menus, typing</b><span class="uc-mode">A2</span><small>switch back before you start reading</small></li>
+        <li><span class="uc-ico t-accent"><IconSweep /></span><b>Old text showing</b><span class="uc-mode">One full refresh</span><small>it costs a single flash</small></li>
       </ul>
 
       <h3 class="sub">Battery</h3>
+      <div class="battery-rank" role="img" aria-label="What uses the most battery: Wi-Fi, then the front light, then staying awake. Page changes use the least, whatever the mode.">
+        <span class="br-end">Uses most</span>
+        <span class="br-chip big">Wi‑Fi</span>
+        <span class="br-chip big">Front light</span>
+        <span class="br-chip">Staying awake</span>
+        <span class="br-chip small">Page changes, any mode</span>
+        <span class="br-end">Uses least</span>
+      </div>
       <p class="hint">
-        The refresh mode matters less for battery than most people expect. The screen uses power only while it changes,
-        and every mode finishes in under a second. Wi-Fi, the front light and the e-reader staying awake use far more.
-        A full refresh costs a little more per page; A2 can cost more over a session, because scrolling makes the screen
-        change many times a second.
+        The screen uses power only while it changes, and every mode finishes in under a second. A full refresh costs a
+        little more per page; A2 can cost more over a session, because scrolling changes the screen many times a second.
       </p>
 
       <BoyueControls shell={shell} model={model} />
