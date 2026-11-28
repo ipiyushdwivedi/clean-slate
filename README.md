@@ -16,7 +16,7 @@ Once connected, the other tabs help with the rest of setting up an e-reader:
 
 - **Add apps** suggests apps that suit e-ink screens and installs `.apk` files you've downloaded.
 - **Books** copies EPUB, PDF and other book files into the e-reader's `Books` folder. Several at once is fine, and a book already there is never replaced.
-- **Settings** turns off Android's animations, which smear on e-ink, and sets how long the screen stays on.
+- **Settings** turns off Android's animations, which smear on e-ink, and sets how long the screen stays on. On Boyue e-readers it also sets the sleep, power-off and battery-empty pictures from any picture on the computer.
 - **Control** shows the e-reader's screen on the computer. Click to tap, drag to swipe, and type on the computer's keyboard instead of the e-ink one.
 - **Books** also deletes books, and backs up and restores KOReader's settings, history, highlights and notes as one zip file.
 - **Screenshot**, on the device card, saves a picture of the e-reader's screen.
@@ -33,6 +33,7 @@ The full guide, with Windows and Linux set-up and troubleshooting, is built into
 - **Restores** with `cmd package install-existing`. A restored app comes back as new; its old data is not kept.
 - **Sends books** into `/sdcard/Books` and asks the media scanner to index them. Names that are already taken get a number; nothing is overwritten.
 - **Changes two settings** when asked: the three animation speeds (`settings put global …_scale 0`, or `settings delete` to go back to the default) and `screen_off_timeout`.
+- **Sets sleep and power-off pictures** on Boyue e-readers. The page resizes the picture to the screen in greys, copies it to `/sdcard/Wallpaper`, and asks Boyue's own Settings app to use it (`am broadcast -a com.boyue.action.SET_WALLPAPER --ei flagBitmap 0|1|2 --es filePath …`). Only that app may write the pictures in `/data/misc`; the page checks each file's time to confirm it did. Shuffle is `enable_standby_random`.
 - **Takes screenshots** with `screencap` into `/data/local/tmp`, copies the picture back, and deletes it from the e-reader.
 - **Remote control** uses `input tap`, `input swipe`, `input keyevent` and `input text`, and wakes the screen first if it's asleep.
 - **KOReader backups** copy `/sdcard/koreader` (without caches, help and old copies) and every `*.sdr` notes folder into a zip. A restore closes KOReader first and writes back only those kinds of files.
@@ -104,12 +105,19 @@ To try remote control. It opens Settings, Date & time and the browser, types int
 node scripts/live-control.ts
 ```
 
+To try sleep and power-off pictures on a Boyue e-reader. It sets a copy of the e-reader's own power-off picture on all three screens, then puts the originals and the shuffle setting back:
+
+```bash
+node scripts/live-screens.ts
+```
+
 ## Layout
 
 | Path | What it holds |
 | --- | --- |
 | `src/core/engine.ts` | Reads the device; hides and restores apps |
 | `src/core/extras.ts` | Battery and storage, clock, e-ink settings, books, screenshots, remote control, saved lists |
+| `src/core/screens.ts`, `src/picture.ts` | Sleep, power-off and battery-empty pictures, and preparing a picture for e-ink |
 | `src/core/koreader.ts`, `src/core/zip.ts` | KOReader backup and restore, and the zip files they use |
 | `src/core/classify.ts` | Sorts apps into the four groups |
 | `src/core/knowledge.ts`, `src/core/devices.ts` | What each app is, and per-model lists |

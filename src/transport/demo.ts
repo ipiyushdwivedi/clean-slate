@@ -62,10 +62,18 @@ const DEMO_SCREEN = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1072 1
 ${[0, 1, 2, 3, 4, 5].map((i) => `<rect x="${56 + (i % 3) * 330}" y="${150 + Math.floor(i / 3) * 520}" width="290" height="420" fill="#d6d6d0" stroke="#999"/><rect x="${56 + (i % 3) * 330}" y="${590 + Math.floor(i / 3) * 520}" width="${180 + (i * 37) % 100}" height="22" fill="#bbb"/>`).join("")}
 <text x="56" y="1400" font-family="sans-serif" font-size="28" fill="#666">Demo e-reader</text></svg>`;
 
+/** The demo's own sleep and power-off pictures, like a maker's logo screens. */
+const demoPicture = (dark: boolean, line: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1072 1448" width="1072" height="1448">
+<rect width="1072" height="1448" fill="${dark ? "#1d1d1b" : "#f4f4f1"}"/><rect width="1072" height="110" fill="#f4f4f1"/>
+<text x="56" y="70" font-family="sans-serif" font-size="30" fill="#222">${line}</text>
+<text x="536" y="760" text-anchor="middle" font-family="serif" font-size="96" fill="${dark ? "#f4f4f1" : "#222"}">Demo Reader</text></svg>`;
+
 export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
   const APPS = [...BASE_APPS];
   const hidden = new Set<string>();
-  const settings: Record<string, string> = { screen_off_timeout: "1800000" };
+  const settings: Record<string, string> = { screen_off_timeout: "1800000", enable_standby_random: "1" };
+  // When each sleep-screen file was last written, as Boyue's /data/misc files would show.
+  const screenStamps = [0, 0, 0];
   const books = new Map<string, number>([["The Odyssey.epub", 812_344], ["Field notes.pdf", 2_406_101]]);
   const enc = new TextEncoder();
   // KOReader's own files and one book's highlights, as on a real e-reader.
@@ -76,6 +84,9 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
     ["/sdcard/koreader/cache/cr3cache/cr3cache.inx", new Uint8Array(57)],
     ["/sdcard/koreader/help/quickstart-en.html", enc.encode("<html></html>")],
     ["/sdcard/Books/The Odyssey.sdr/metadata.epub.lua", enc.encode('return {\n    ["annotations"] = { [1] = { ["text"] = "Sing to me of the man, Muse" } },\n    ["percent_finished"] = 0.31,\n}\n')],
+    ["/system/vendor/media/standby.jpg", enc.encode(demoPicture(false, "Sleeping. Press the power button to wake."))],
+    ["/system/vendor/media/poweroff.jpg", enc.encode(demoPicture(true, "Switched off. Hold the power button to start."))],
+    ["/system/vendor/media/nopower.jpg", enc.encode(demoPicture(true, "Battery empty. Please charge."))],
   ]);
   // Like the real X6 this demo is based on: four years behind, set to Shanghai time.
   const clockBehindMs = 137_739_000_000;
@@ -143,6 +154,28 @@ export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
       }
       if (command.includes("find /sdcard/Books/ -maxdepth 1 -type f")) {
         return [...books].map(([name, bytes]) => `${bytes}|/sdcard/Books/${name}`).join("\n");
+      }
+      if (command.includes("@@cleanslate:receiver")) {
+        const pictures = [...files.keys()].filter((p) => p.startsWith("/sdcard/Wallpaper/")).map((p) => p.slice("/sdcard/Wallpaper/".length));
+        return [
+          "@@cleanslate:receiver", "com.android.settings/.boyue.BoyueReceiver",
+          "@@cleanslate:sleep", settings.path_standby ?? "null",
+          "@@cleanslate:off", settings.path_power_off ?? "null",
+          "@@cleanslate:shuffle", settings.enable_standby_random ?? "null",
+          "@@cleanslate:folder", ...pictures,
+          "@@cleanslate:size", "Physical size: 1072x1448",
+        ].join("\n");
+      }
+      if (command.startsWith("date +%s; stat ")) return [Math.floor(Date.now() / 1000), ...screenStamps].join("\n");
+      const wallpaper = command.match(/SET_WALLPAPER --ei flagBitmap (\d) --es filePath '(.+)'/);
+      if (wallpaper) {
+        const flag = Number(wallpaper[1]);
+        const path = wallpaper[2].replace(/'\\''/g, "'");
+        if (!files.has(path.replace(/^\/mnt\/sdcard\//, "/sdcard/"))) return "";
+        screenStamps[flag] = Math.floor(Date.now() / 1000);
+        if (flag === 0) settings.path_standby = path;
+        if (flag === 1) settings.path_power_off = path;
+        return "";
       }
       if (command.startsWith("am broadcast")) return "";
       if (command.startsWith("screencap -p ")) return command.match(/screencap -p (\S+)/)![1];

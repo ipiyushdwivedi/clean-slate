@@ -163,7 +163,7 @@ export async function listBooks(shell: Shell): Promise<Book[]> {
 }
 
 /** file:// address for the media scanner. Everything but plain letters is %-encoded, so it is safe inside quotes. */
-const fileUri = (path: string) =>
+export const fileUri = (path: string) =>
   "file://" + path.split("/").map((part) => encodeURIComponent(part).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())).join("/");
 
 export interface SendResult {

@@ -6,6 +6,7 @@ import {
 } from "./core/extras.ts";
 import { type BackupPlan, makeBackup, type OpenedBackup, openBackup, readBackupPlan, restoreBackup } from "./core/koreader.ts";
 import type { DeviceSnapshot } from "./core/types.ts";
+import { SleepScreens } from "./screens.tsx";
 import { Confirm } from "./ui.tsx";
 import type { Shell } from "./core/types.ts";
 
@@ -343,6 +344,7 @@ export function SettingsTab({ shell }: { shell: Shell }) {
     : SLEEP_CHOICES;
 
   return (
+    <>
     <section class="group" style="margin-top:22px">
       <div class="group-head"><h2>E-ink settings</h2></div>
       <p class="hint">Changes apply on the e-reader straight away. Each one can be switched back here.</p>
@@ -389,6 +391,8 @@ export function SettingsTab({ shell }: { shell: Shell }) {
       )}
       {status && <div class={`note ${status.ok ? "good" : "bad"}`} role="status">{status.ok ? status.text : <><b>That didn't work</b>{status.text}</>}</div>}
     </section>
+    <SleepScreens shell={shell} />
+    </>
   );
 }
 
