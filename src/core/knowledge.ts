@@ -1,0 +1,116 @@
+import type { Bundle, Knowledge } from "./types.ts";
+
+const keep = (name: string, about: string, note: string): Knowledge => ({ name, about, verdict: "keep", note });
+const remove = (name: string, about: string): Knowledge => ({ name, about, verdict: "remove" });
+const optional = (name: string, about: string, note: string): Knowledge => ({ name, about, verdict: "optional", note });
+
+/**
+ * What we know about apps that ship on many Android e-readers.
+ * A device profile can override any entry. Anything not listed here or in a profile
+ * is shown as "not recognised" and left alone unless the reader opts in.
+ */
+export const COMMON: Record<string, Knowledge> = {
+  // ── The system itself ──────────────────────────────────────────────────────
+  android: keep("Android system", "The core of the operating system.", "The e-reader cannot start without it."),
+  "com.android.systemui": keep("System interface", "Draws the status bar, notifications and the power menu.", "The screen would stay blank without it."),
+  "com.android.settings": keep("Settings", "The settings screens.", "You need it to change Wi-Fi, brightness and everything else."),
+  "com.android.providers.settings": keep("Settings storage", "Stores every setting.", "The e-reader will not start without it."),
+  "com.android.shell": keep("USB debugging shell", "Lets tools like this one talk to the e-reader.", "Removing it would lock this tool out, so nothing could be restored."),
+  "com.android.packageinstaller": keep("App installer", "Installs apps and asks for permissions.", "Without it no app can be installed or restored."),
+  "com.android.defcontainer": keep("App install helper", "Copies app files during installs.", "Needed to install or restore apps."),
+  "com.android.webview": keep("Web engine", "Shows web content inside other apps.", "Many apps, including readers and browsers, crash without it."),
+  "com.google.android.webview": keep("Web engine", "Shows web content inside other apps.", "Many apps, including readers and browsers, crash without it."),
+  "com.android.inputmethod.latin": keep("Keyboard", "The on-screen keyboard.", "You could not type Wi-Fi passwords or search."),
+  "com.android.keychain": keep("Security certificates", "Stores certificates for secure connections.", "Wi-Fi and secure websites depend on it."),
+  "com.android.certinstaller": keep("Certificate installer", "Adds certificates for work or school Wi-Fi.", "Some Wi-Fi networks need it to connect."),
+  "com.android.captiveportallogin": keep("Wi-Fi sign-in page", "Opens the login page on hotel, café and campus Wi-Fi.", "Without it those networks never connect."),
+  "com.android.proxyhandler": keep("Network proxy helper", "Handles proxy settings for Wi-Fi.", "Tiny, and some networks need it."),
+  "com.android.vpndialogs": keep("VPN prompts", "Asks permission when an app starts a VPN.", "Tiny, and VPN apps need it."),
+  "com.android.bluetooth": keep("Bluetooth", "Connects page-turn remotes, keyboards and headphones.", "Turn Bluetooth off in Settings instead; removing it can cause errors."),
+  "com.android.location.fused": keep("Location service", "A system service other parts expect to exist.", "Removing it can cause restart loops."),
+  "com.android.externalstorage": keep("Storage access", "Lets apps open files on the e-reader's storage.", "Readers could not open your books."),
+  "com.android.providers.media": keep("Media index", "Keeps the list of books, pictures and audio files.", "Libraries and sleep-screen pictures rely on it."),
+  "com.android.providers.media.module": keep("Media index", "Keeps the list of books, pictures and audio files.", "Libraries and sleep-screen pictures rely on it."),
+  "com.android.providers.downloads": keep("Download manager", "Downloads files and system updates.", "Updates and in-app downloads fail without it."),
+  "com.android.providers.downloads.ui": keep("Downloads list", "Shows finished downloads.", "Small, and it is how you find downloaded files."),
+  "com.android.documentsui": keep("File picker", "The window apps use to open or save a file.", "\"Open file\" stops working in many apps without it."),
+  "com.android.mtp": keep("USB file transfer", "Lets your computer see the e-reader's files.", "Copying books over USB needs it."),
+  "com.android.providers.contacts": keep("Contacts storage", "A system database other system parts read.", "Removing it causes repeated error pop-ups on many devices."),
+  "com.android.providers.telephony": keep("Phone settings storage", "A system database other system parts read.", "Removing it causes crashes even on devices without a SIM."),
+  "com.android.providers.blockednumber": keep("Blocked numbers storage", "A system database tied to the one above.", "Tiny, and removing it causes errors."),
+  "com.android.providers.userdictionary": keep("Keyboard dictionary", "Stores words the keyboard has learned.", "The keyboard needs it."),
+  "com.android.providers.calendar": keep("Calendar storage", "A system database some apps expect.", "Small. Removing it can cause error pop-ups."),
+  "com.android.inputdevices": keep("Keyboard layouts", "Layouts for physical keyboards and remotes.", "Needed for Bluetooth and USB keyboards."),
+  "com.android.statementservice": keep("Link verifier", "Checks which app may open which web link.", "Tiny system helper."),
+  "com.android.storagemanager": keep("Storage manager", "Powers the storage screen in Settings.", "Part of Settings."),
+  "com.android.backupconfirm": keep("Backup prompt", "Confirms backups made over USB.", "Tiny system helper."),
+  "com.android.sharedstoragebackup": keep("Storage backup helper", "Backs up shared files over USB.", "Tiny system helper."),
+  "com.android.provision": keep("First-start setup", "Marks the e-reader as set up.", "Removing it can lock the home button after a reset."),
+  "com.android.htmlviewer": keep("HTML viewer", "Opens web pages saved as files, including licence screens.", "Tiny, and some help screens use it."),
+  "android.ext.services": keep("System services add-on", "Ranks notifications and other small system jobs.", "The system expects it."),
+  "android.auto_generated_rro__": keep("System theme overlay", "Settings the maker applied on top of Android.", "Part of the system's own configuration."),
+  "android.ext.shared": keep("Shared system library", "Code other system apps load.", "The system expects it."),
+
+  // ── Safe to remove on an e-reader ──────────────────────────────────────────
+  "com.android.bips": remove("Print service", "Sends documents to Wi-Fi printers."),
+  "com.android.printspooler": remove("Print queue", "Manages print jobs."),
+  "com.android.printservice.recommendation": remove("Printer suggestions", "Suggests printer apps to install."),
+  "com.android.cts.ctsshim": remove("Android test stub", "An empty app Google uses for compatibility tests."),
+  "com.android.cts.priv.ctsshim": remove("Android test stub (system)", "An empty app Google uses for compatibility tests."),
+  "com.android.egg": remove("Android Easter egg", "A hidden mini-game inside Settings."),
+  "com.android.bluetoothmidiservice": remove("Bluetooth MIDI", "Connects musical instruments over Bluetooth."),
+  "com.android.musicfx": remove("Audio equaliser", "Sound effects for the music player."),
+  "com.android.wallpaperbackup": remove("Wallpaper backup", "Backs up the home-screen wallpaper."),
+  "com.android.wallpaperpicker": remove("Wallpaper picker", "Chooses a home-screen wallpaper, which e-reader launchers don't show."),
+  "com.android.wallpapercropper": remove("Wallpaper cropper", "Crops a home-screen wallpaper."),
+  "com.android.wallpaper.livepicker": remove("Live wallpapers", "Animated wallpapers, which e-ink screens can't show well."),
+  "com.android.dreams.basic": remove("Screensavers", "Animated screensavers meant for LCD screens."),
+  "com.android.dreams.phototable": remove("Photo screensaver", "An animated photo screensaver meant for LCD screens."),
+  "com.android.companiondevicemanager": remove("Companion device pairing", "Pairs smartwatches and similar gadgets."),
+  "com.android.managedprovisioning": remove("Work profile setup", "Sets the device up for a company or school IT department."),
+  "com.android.calllogbackup": remove("Call log backup", "Backs up phone call history."),
+  "com.android.cellbroadcastreceiver": remove("Emergency alerts", "Shows mobile-network emergency alerts. Needs a SIM card."),
+  "com.android.cellbroadcastreceiver.module": remove("Emergency alerts module", "Part of mobile-network emergency alerts. Needs a SIM card."),
+  "com.android.cellbroadcastservice": remove("Emergency alert service", "Part of mobile-network emergency alerts. Needs a SIM card."),
+  "com.android.smspush": remove("SMS push messages", "Receives special text messages from a mobile network."),
+  "com.android.stk": remove("SIM toolkit", "Menus stored on a SIM card."),
+  "com.android.simappdialog": remove("SIM app prompt", "Suggests apps from a SIM card."),
+  "com.android.carrierdefaultapp": remove("Mobile carrier prompts", "Shows messages from a mobile carrier."),
+  "com.android.traceur": remove("System tracing", "A developer tool for recording performance traces."),
+
+  // ── Your choice ────────────────────────────────────────────────────────────
+  "com.android.browser": optional("Web browser", "The built-in web browser.", "Opening web pages, unless you install another browser first."),
+  "com.android.music": optional("Music player", "Plays audio files.", "Opening audio files, unless your reading app plays them itself."),
+  "com.android.gallery3d": optional("Gallery", "Shows pictures.", "Opening pictures. Choosing a custom sleep-screen picture may also stop working."),
+  "com.android.calendar": optional("Calendar", "A calendar app.", "The calendar."),
+  "com.android.contacts": optional("Contacts", "An address book app.", "The address book."),
+  "com.android.email": optional("Email", "The built-in email app.", "The built-in email app."),
+  "com.android.deskclock": optional("Clock", "Alarms and timers.", "Alarms and timers."),
+  "com.android.calculator2": optional("Calculator", "A calculator.", "The calculator."),
+  "com.android.soundrecorder": optional("Sound recorder", "Records audio notes.", "Audio recording."),
+  "com.android.nfc": optional("NFC", "Reads contactless tags.", "Anything that uses NFC."),
+  "com.google.android.tts": optional("Google Text-to-speech", "Reads text aloud.", "Read-aloud in apps that use it."),
+};
+
+export const GOOGLE_BUNDLE: Bundle = {
+  id: "bundle:google",
+  name: "Google Play and Google services",
+  about: "The Play Store plus the background services behind Google sign-in. They run all the time and use a lot of memory.",
+  verdict: "optional",
+  note: "The Play Store and any app that needs a Google account. Apps can still be installed from files or other stores.",
+  members: [
+    "com.android.vending",
+    "com.google.android.gms",
+    "com.google.android.gsf",
+    "com.google.android.gsf.login",
+    "com.google.android.feedback",
+    "com.google.android.partnersetup",
+    "com.google.android.onetimeinitializer",
+    "com.google.android.configupdater",
+    "com.google.android.backuptransport",
+    "com.google.android.syncadapters.calendar",
+    "com.google.android.syncadapters.contacts",
+    "com.google.android.setupwizard",
+    "com.google.android.gms.policy_sidecar_aps",
+  ],
+};

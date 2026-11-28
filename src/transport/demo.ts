@@ -1,0 +1,127 @@
+import type { Shell } from "../core/types.ts";
+
+type DemoApp = { id: string; path: string; icon?: boolean; kb?: number; user?: boolean };
+
+/** A pretend e-reader modelled on a real 6" school-edition reader, for trying the app without a device. */
+const BASE_APPS: DemoApp[] = [
+  { id: "android", path: "/system/framework/framework-res.apk" },
+  { id: "com.android.systemui", path: "/system/priv-app/SystemUI/SystemUI.apk", kb: 44181 },
+  { id: "com.android.settings", path: "/system/app/Settings/Settings.apk", icon: true, kb: 31200 },
+  { id: "com.android.providers.settings", path: "/system/priv-app/SettingsProvider/SettingsProvider.apk" },
+  { id: "com.android.shell", path: "/system/priv-app/Shell/Shell.apk" },
+  { id: "com.android.packageinstaller", path: "/system/priv-app/PackageInstaller/PackageInstaller.apk" },
+  { id: "com.android.webview", path: "/system/app/webview/webview.apk" },
+  { id: "com.android.inputmethod.latin", path: "/system/app/LatinIME/LatinIME.apk", kb: 22152 },
+  { id: "com.android.bluetooth", path: "/system/app/Bluetooth/Bluetooth.apk" },
+  { id: "com.android.providers.media", path: "/system/priv-app/MediaProvider/MediaProvider.apk", kb: 7432 },
+  { id: "com.android.providers.downloads", path: "/system/priv-app/DownloadProvider/DownloadProvider.apk" },
+  { id: "com.android.documentsui", path: "/system/priv-app/DocumentsUI/DocumentsUI.apk" },
+  { id: "com.android.externalstorage", path: "/system/priv-app/ExternalStorageProvider/ExternalStorageProvider.apk" },
+  { id: "com.android.captiveportallogin", path: "/system/app/CaptivePortalLogin/CaptivePortalLogin.apk" },
+  { id: "com.android.keychain", path: "/system/app/KeyChain/KeyChain.apk", kb: 3577 },
+  { id: "com.boyue.app.byreader", path: "/system/app/Boyue-Launcher/Boyue-Launcher.apk", icon: true, kb: 88810 },
+  { id: "com.boyue.filemanager", path: "/system/app/BoyueFileManager/BoyueFileManager.apk", icon: true },
+  { id: "com.bia.tt", path: "/system/app/Teacher-Tech/Teacher-Tech.apk", icon: true, kb: 18400 },
+  { id: "org.koboc.collect.android", path: "/system/app/KoBoCollect/KoBoCollect.apk", icon: true },
+  { id: "com.DeviceTest", path: "/system/app/ByDeviceTest/ByDeviceTest.apk", icon: true },
+  { id: "com.cghs.stresstest", path: "/system/priv-app/StressTest/StressTest.apk", kb: 3754 },
+  { id: "com.android.bips", path: "/system/app/BuiltInPrintService/BuiltInPrintService.apk" },
+  { id: "com.android.cts.ctsshim", path: "/system/app/CtsShimPrebuilt/CtsShimPrebuilt.apk" },
+  { id: "com.android.bluetoothmidiservice", path: "/system/app/BluetoothMidiService/BluetoothMidiService.apk" },
+  { id: "com.android.musicfx", path: "/system/priv-app/MusicFX/MusicFX.apk" },
+  { id: "com.android.wallpaperpicker", path: "/system/app/WallpaperPicker/WallpaperPicker.apk" },
+  { id: "com.android.managedprovisioning", path: "/system/priv-app/ManagedProvisioning/ManagedProvisioning.apk" },
+  { id: "com.android.browser", path: "/system/app/Browser/Browser.apk", icon: true },
+  { id: "com.android.music", path: "/system/app/Music/Music.apk", icon: true },
+  { id: "com.android.gallery3d", path: "/system/app/Gallery2/Gallery2.apk", icon: true },
+  { id: "com.google.android.tts", path: "/system/app/GoogleTTS/GoogleTTS.apk" },
+  { id: "com.android.vending", path: "/system/priv-app/Phonesky/Phonesky.apk", icon: true, kb: 36511 },
+  { id: "com.google.android.gms", path: "/system/priv-app/GmsCore/GmsCore.apk", kb: 106171 },
+  { id: "com.google.android.gsf", path: "/system/priv-app/GoogleServicesFramework/GoogleServicesFramework.apk", kb: 11983 },
+  { id: "com.google.android.partnersetup", path: "/system/priv-app/GooglePartnerSetup/GooglePartnerSetup.apk", kb: 4887 },
+  { id: "com.vendor.mystery.helper", path: "/system/app/VendorHelper/VendorHelper.apk" },
+  { id: "org.koreader.launcher", path: "/data/app/org.koreader.launcher-1/base.apk", icon: true, user: true },
+];
+
+const PROPS: Record<string, string> = {
+  "ro.product.model": "X6",
+  "ro.product.manufacturer": "EBOOK",
+  "ro.build.version.release": "8.1.0",
+  "ro.build.version.sdk": "27",
+  "ro.board.platform": "rk3326",
+  "ro.product.cpu.abilist": "armeabi-v7a,armeabi",
+  "ro.build.display.id": "Demo-Read-V3.1.0",
+};
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function demoShell(delayMs = 350): Shell & { hidden: Set<string> } {
+  const APPS = [...BASE_APPS];
+  const hidden = new Set<string>();
+  const present = () => APPS.filter((a) => !hidden.has(a.id));
+  const list = (apps: DemoApp[], withPath = false) =>
+    apps.map((a) => `package:${withPath ? a.path + "=" : ""}${a.id}`).join("\n");
+  const activities = (apps: DemoApp[]) => apps.map((a) => `  ${a.id}/.MainActivity`).join("\n");
+
+  const answers: Record<string, () => string> = {
+    getprop: () => Object.entries(PROPS).map(([k, v]) => `[${k}]: [${v}]`).join("\n"),
+    "pm list packages -u -f": () => list(APPS, true),
+    "pm list packages -s": () => list(present().filter((a) => !a.user)),
+    "pm list packages -d": () => "",
+    "pm list packages": () => list(present()),
+    "-c android.intent.category.HOME": () => activities(present().filter((a) => a.id === "com.boyue.app.byreader")),
+    "-c android.intent.category.LAUNCHER": () => activities(present().filter((a) => a.icon)),
+    "settings get secure default_input_method": () => "com.android.inputmethod.latin/.LatinIME",
+    "dumpsys webviewupdate": () => "  Current WebView package (name, version): (com.android.webview, 61.0.3163.98)",
+    "cat /proc/meminfo": () => "MemTotal:         962976 kB",
+  };
+
+  return {
+    kind: "demo",
+    hidden,
+    async run(command: string) {
+      await wait(delayMs);
+      const hide = command.match(/^pm uninstall --user 0 (\S+)/);
+      if (hide) {
+        if (!APPS.some((a) => a.id === hide[1])) return `Failure [not installed for 0]`;
+        if (hide[1] === "com.vendor.mystery.helper") return "Failure [DELETE_FAILED_USER_RESTRICTED]";
+        hidden.add(hide[1]);
+        return "Success";
+      }
+      if (command.startsWith("pm install -r ")) {
+        await wait(delayMs * 3);
+        const app = APPS.find((a) => a.id === "info.plateaukao.einkbro");
+        if (!app) APPS.push({ id: "info.plateaukao.einkbro", path: "/data/app/info.plateaukao.einkbro-1/base.apk", icon: true, user: true });
+        return "Success";
+      }
+      if (command.startsWith("rm -f ")) return "";
+      const restore = command.match(/^(?:cmd package|pm) install-existing --user 0 (\S+)/);
+      if (restore) {
+        if (!APPS.some((a) => a.id === restore[1])) return `Error: package ${restore[1]} doesn't exist`;
+        hidden.delete(restore[1]);
+        return `Package ${restore[1]} installed for user: 0`;
+      }
+      if (command.startsWith("dumpsys meminfo")) {
+        await wait(delayMs * 3);
+        const lines = present().filter((a) => a.kb).map((a) => `    ${a.kb!.toLocaleString("en-US")}K: ${a.id} (pid 1234)`);
+        return ["Total PSS by process:", ...lines, "", "Total PSS by OOM adjustment:"].join("\n");
+      }
+      // The snapshot command: answer each "echo marker; command" part in turn.
+      return command
+        .split("; ")
+        .map((part) => {
+          if (part.startsWith("echo ")) return part.slice(5);
+          const key = Object.keys(answers).find((k) => part.includes(k) && (k !== "pm list packages" || /pm list packages 2>/.test(part)));
+          return key ? answers[key]() : "";
+        })
+        .join("\n");
+    },
+    async push(_remotePath: string, _data: Blob, onProgress?: (fraction: number) => void) {
+      for (const step of [0.25, 0.5, 0.75, 0.999]) {
+        await wait(delayMs);
+        onProgress?.(step);
+      }
+    },
+    async close() {},
+  };
+}

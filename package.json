@@ -1,0 +1,29 @@
+{
+  "name": "cleanslate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Debloat Android e-readers from the browser, safely and reversibly.",
+  "scripts": {
+    "dev": "bun ./index.html",
+    "build": "rm -rf dist && bun build ./index.html --outdir dist --minify",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "live-check": "node scripts/live-check.ts"
+  },
+  "dependencies": {
+    "@yume-chan/adb": "^2.6.4",
+    "@yume-chan/adb-credential-web": "^2.1.0",
+    "@yume-chan/adb-daemon-webusb": "^2.3.2",
+    "@yume-chan/stream-extra": "^2.6.1",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "latest",
+    "@types/w3c-web-usb": "^1.0.14",
+    "typescript": "^5.6.0",
+    "usb": "^2.19.2"
+  }
+}
